@@ -9,6 +9,8 @@ const envSchema = z.object({
     PORT: z.coerce.number().int().positive().default(3000),
     CLIENT_URL: z.url().default('http://localhost:5173'),
     DATABASE_URL: z.string().startsWith('postgresql://'),
+      JWT_SECRET: z.string().min(32, 'Debe tener al menos 32 caracteres'),
+  JWT_EXPIRES_IN: z.string().default('8h'),
 });
 
 const parsed = envSchema.safeParse(process.env);
