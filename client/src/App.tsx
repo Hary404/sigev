@@ -1,9 +1,51 @@
-function App() {
-  return (
-    <main className="min-h-screen grid place-items-center bg-slate-100">
-      <h1 className="text-3xl font-bold text-slate-800">SIGEV · cliente funcionando</h1>
-    </main>
-  );
+import { Navigate, Route, Routes } from 'react-router';
+import { useAuth } from './hooks/useAuth';
+import { RUTA_INICIO } from './types';
+import { RutaProtegida } from './components/RutaProtegida';
+import { Layout } from './components/Layout';
+import { LoginPage } from './pages/LoginPage';
+import { PanelProvisional } from './pages/PanelProvisional';
+
+// Envía a cada usuario a la página inicial de su rol.
+function RedireccionInicio() {
+  const { usuario } = useAuth();
+  return usuario ? <Navigate to={RUTA_INICIO[usuario.rol]} replace /> : <Navigate to="/login" replace />;
 }
 
-export default App;
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+
+      {/* Todo lo de aquí adentro exige sesión iniciada */}
+      <Route element={<RutaProtegida />}>
+        <Route element={<Layout />}>
+          <Route index element={<RedireccionInicio />} />
+
+          <Route element={<RutaProtegida roles={['ADMINISTRADOR']} />}>
+            <Route
+              path="admin"
+              element={<PanelProvisional titulo="Administración" descripcion="Gestión de usuarios y roles." />}
+            />
+          </Route>
+
+          <Route element={<RutaProtegida roles={['COORDINADOR']} />}>
+            <Route
+              path="coordinador"
+              element={<PanelProvisional titulo="Panel de resumen" descripcion="Programación y seguimiento de visitas." />}
+            />
+          </Route>
+
+          <Route element={<RutaProtegida roles={['TECNICO']} />}>
+            <Route
+              path="tecnico"
+              element={<PanelProvisional titulo="Mis visitas" descripcion="Visitas asignadas y registro en campo." />}
+            />
+          </Route>
+        </Route>
+      </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

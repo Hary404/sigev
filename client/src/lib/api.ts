@@ -1,0 +1,39 @@
+const CLAVE_TOKEN = 'sigev.token';
+
+// Guarda el token en el navegador para mantener la sesión al recargar la página.
+export const tokenStore = {
+  obtener: () => localStorage.getItem(CLAVE_TOKEN),
+  guardar: (token: string) => localStorage.setItem(CLAVE_TOKEN, token),
+  borrar: () => localStorage.removeItem(CLAVE_TOKEN),
+};
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// Hace una petición a la API agregando el token y devuelve la respuesta en JSON.
+export async function api<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
+  const headers = new Headers(opciones.headers);
+  const token = tokenStore.obtener();
+
+  if (opciones.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const respuesta = await fetch(`/api${ruta}`, { ...opciones, headers });
+  const datos = await respuesta.json().catch(() => null);
+
+  if (!respuesta.ok) {
+    throw new ApiError(respuesta.status, datos?.error ?? 'No fue posible comunicarse con el servidor');
+  }
+
+  return datos as T;
+}
