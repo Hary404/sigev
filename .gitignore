@@ -13,3 +13,6 @@ uploads/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Código generado por Prisma
+server/src/generated/

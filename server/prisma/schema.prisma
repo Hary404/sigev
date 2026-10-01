@@ -1,0 +1,241 @@
+// Esquema de datos de SIGEV (ver Figura 1 del informe: diagrama entidad-relación)
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Enumeraciones (valores permitidos) ----------
+
+enum Rol {
+  ADMINISTRADOR
+  COORDINADOR
+  TECNICO
+}
+
+enum EstadoProyecto {
+  PLANIFICADO
+  EN_EJECUCION
+  SUSPENDIDO
+  FINALIZADO
+}
+
+enum TipoVisita {
+  SEGUIMIENTO_OBRA
+  MANTENIMIENTO
+  VERIFICACION_TECNICA
+  CIERRE
+}
+
+enum EstadoVisita {
+  PROGRAMADA
+  EN_CURSO
+  PENDIENTE_SINCRONIZACION
+  REGISTRADA
+  REVISADA
+}
+
+enum EstadoGeneral {
+  SIN_NOVEDADES
+  CON_NOVEDADES
+  CRITICO
+}
+
+enum CategoriaObservacion {
+  EQUIPOS
+  SEGURIDAD
+  INFRAESTRUCTURA
+  AMBIENTAL
+  SOCIAL
+  OTRA
+}
+
+enum Importancia {
+  BAJA
+  MEDIA
+  ALTA
+}
+
+enum EstadoObservacion {
+  ABIERTA
+  EN_SEGUIMIENTO
+  CERRADA
+}
+
+// "Vencido" no se guarda: se calcula a partir de la fecha límite (RN-07)
+enum EstadoCompromiso {
+  PENDIENTE
+  EN_PROGRESO
+  CUMPLIDO
+}
+
+enum TipoOperacion {
+  CREAR
+  ACTUALIZAR
+}
+
+// ---------- Entidades ----------
+
+model Usuario {
+  id           String   @id @default(uuid()) @db.Uuid
+  nombre       String
+  correo       String   @unique
+  passwordHash String
+  rol          Rol
+  activo       Boolean  @default(true)
+  creadoEn     DateTime @default(now())
+
+  visitasEjecutadas  Visita[]        @relation("TecnicoVisita")
+  visitasProgramadas Visita[]        @relation("CoordinadorVisita")
+  seguimientos       Seguimiento[]
+  operaciones        OperacionSync[]
+
+  @@map("usuarios")
+}
+
+model Proyecto {
+  id           String         @id @default(uuid()) @db.Uuid
+  codigo       String         @unique
+  nombre       String
+  descripcion  String?
+  departamento String
+  municipio    String
+  latitud      Float?
+  longitud     Float?
+  estado       EstadoProyecto @default(EN_EJECUCION)
+  creadoEn     DateTime       @default(now())
+
+  visitas Visita[]
+
+  @@map("proyectos")
+}
+
+model Visita {
+  id              String         @id @default(uuid()) @db.Uuid
+  codigo          String         @unique
+  proyectoId      String         @db.Uuid
+  tecnicoId       String         @db.Uuid
+  coordinadorId   String         @db.Uuid
+  tipo            TipoVisita
+  objetivo        String
+  instrucciones   String?
+  fechaProgramada DateTime       @db.Date
+  horaInicio      DateTime?
+  horaFin         DateTime?
+  latitud         Float?
+  longitud        Float?
+  participantes   String?
+  avanceObservado Int?
+  estadoGeneral   EstadoGeneral?
+  conclusion      String?
+  estado          EstadoVisita   @default(PROGRAMADA)
+  revisadaEn      DateTime?
+  creadoEn        DateTime       @default(now())
+  actualizadoEn   DateTime       @updatedAt
+
+  proyecto    Proyecto @relation(fields: [proyectoId], references: [id])
+  tecnico     Usuario  @relation("TecnicoVisita", fields: [tecnicoId], references: [id])
+  coordinador Usuario  @relation("CoordinadorVisita", fields: [coordinadorId], references: [id])
+
+  observaciones Observacion[]
+  evidencias    Evidencia[]
+  compromisos   Compromiso[]
+
+  @@index([proyectoId])
+  @@index([tecnicoId])
+  @@index([estado, fechaProgramada])
+  @@map("visitas")
+}
+
+model Observacion {
+  id            String               @id @default(uuid()) @db.Uuid
+  visitaId      String               @db.Uuid
+  descripcion   String
+  categoria     CategoriaObservacion
+  importancia   Importancia
+  recomendacion String?
+  estado        EstadoObservacion    @default(ABIERTA)
+  creadoEn      DateTime             @default(now())
+  actualizadoEn DateTime             @updatedAt
+
+  visita      Visita       @relation(fields: [visitaId], references: [id], onDelete: Cascade)
+  evidencias  Evidencia[]
+  compromisos Compromiso[]
+
+  @@index([visitaId])
+  @@map("observaciones")
+}
+
+model Evidencia {
+  id            String   @id @default(uuid()) @db.Uuid
+  visitaId      String   @db.Uuid
+  observacionId String?  @db.Uuid
+  rutaArchivo   String
+  tipoMime      String
+  tamanoBytes   Int
+  descripcion   String?
+  fechaCaptura  DateTime
+  creadoEn      DateTime @default(now())
+
+  visita      Visita       @relation(fields: [visitaId], references: [id], onDelete: Cascade)
+  observacion Observacion? @relation(fields: [observacionId], references: [id], onDelete: SetNull)
+
+  @@index([visitaId])
+  @@map("evidencias")
+}
+
+model Compromiso {
+  id            String           @id @default(uuid()) @db.Uuid
+  visitaId      String           @db.Uuid
+  observacionId String?          @db.Uuid
+  accion        String
+  responsable   String
+  fechaLimite   DateTime         @db.Date
+  estado        EstadoCompromiso @default(PENDIENTE)
+  creadoEn      DateTime         @default(now())
+  actualizadoEn DateTime         @updatedAt
+
+  visita       Visita        @relation(fields: [visitaId], references: [id], onDelete: Cascade)
+  observacion  Observacion?  @relation(fields: [observacionId], references: [id], onDelete: SetNull)
+  seguimientos Seguimiento[]
+
+  @@index([visitaId])
+  @@index([estado, fechaLimite])
+  @@map("compromisos")
+}
+
+model Seguimiento {
+  id             String           @id @default(uuid()) @db.Uuid
+  compromisoId   String           @db.Uuid
+  usuarioId      String           @db.Uuid
+  estadoAnterior EstadoCompromiso
+  estadoNuevo    EstadoCompromiso
+  nota           String
+  fecha          DateTime         @default(now())
+
+  compromiso Compromiso @relation(fields: [compromisoId], references: [id], onDelete: Cascade)
+  usuario    Usuario    @relation(fields: [usuarioId], references: [id])
+
+  @@index([compromisoId])
+  @@map("seguimientos")
+}
+
+// Registro de operaciones recibidas desde los dispositivos.
+// Permite descartar reenvíos durante la sincronización (RN-11).
+model OperacionSync {
+  operacionId   String        @id @db.Uuid
+  usuarioId     String        @db.Uuid
+  entidad       String
+  tipoOperacion TipoOperacion
+  recibidaEn    DateTime      @default(now())
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+
+  @@map("operaciones_sync")
+}
