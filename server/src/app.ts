@@ -1,0 +1,20 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import { env } from './config/env.js';
+import { healthRouter } from './routes/health.routes.js';
+import { errorHandler, notFound } from './middlewares/error.middleware.js';
+
+export const app = express();
+
+// Middlewares globales
+app.use(helmet());                                            // encabezados de seguridad
+app.use(cors({ origin: env.CLIENT_URL, credentials: true })); // solo acepta peticiones del cliente
+app.use(express.json({ limit: '1mb' }));                       // interpreta cuerpos JSON
+
+// Rutas
+app.use('/api/health', healthRouter);
+
+// Manejo de rutas inexistentes y errores (siempre al final)
+app.use(notFound);
+app.use(errorHandler);

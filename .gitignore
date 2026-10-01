@@ -1,0 +1,15 @@
+# Dependencias y compilados
+node_modules/
+dist/
+
+# Variables de entorno (contienen contraseñas)
+.env
+
+# Archivos subidos (evidencias) y logs
+uploads/
+*.log
+
+# Sistema operativo y editor
+.DS_Store
+Thumbs.db
+.vscode/
