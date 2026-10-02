@@ -6,6 +6,7 @@ import { healthRouter } from './routes/health.routes.js';
 import { authRouter } from './routes/auth.routes.js';
 import { usuariosRouter } from './routes/usuarios.routes.js';
 import { errorHandler, notFound } from './middlewares/error.middleware.js';
+import { proyectosRouter } from './routes/proyectos.routes.js';
 
 export const app = express();
 
@@ -18,6 +19,7 @@ app.use(express.json({ limit: '1mb' }));                       // interpreta cue
 app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/usuarios', usuariosRouter);
+app.use('/api/proyectos', proyectosRouter);
 
 // Manejo de rutas inexistentes y errores (siempre al final)
 app.use(notFound);
