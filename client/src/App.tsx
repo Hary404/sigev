@@ -5,6 +5,7 @@ import { RutaProtegida } from './components/RutaProtegida';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
 import { PanelProvisional } from './pages/PanelProvisional';
+import { UsuariosPage } from './pages/UsuariosPage';
 
 // Envía a cada usuario a la página inicial de su rol.
 function RedireccionInicio() {
@@ -23,10 +24,7 @@ export default function App() {
           <Route index element={<RedireccionInicio />} />
 
           <Route element={<RutaProtegida roles={['ADMINISTRADOR']} />}>
-            <Route
-              path="admin"
-              element={<PanelProvisional titulo="Administración" descripcion="Gestión de usuarios y roles." />}
-            />
+            <Route path="admin" element={<UsuariosPage />} />
           </Route>
 
           <Route element={<RutaProtegida roles={['COORDINADOR']} />}>
