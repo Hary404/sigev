@@ -1,0 +1,200 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { prisma } from '../lib/prisma.js';
+import { autenticar, autorizar } from '../middlewares/auth.middleware.js';
+import { HttpError } from '../middlewares/error.middleware.js';
+import { validar } from '../utils/validacion.js';
+
+export const visitasRouter = Router();
+visitasRouter.use(autenticar);
+
+const TIPOS = ['SEGUIMIENTO_OBRA', 'MANTENIMIENTO', 'VERIFICACION_TECNICA', 'CIERRE'] as const;
+const ESTADOS = ['PROGRAMADA', 'EN_CURSO', 'PENDIENTE_SINCRONIZACION', 'REGISTRADA', 'REVISADA'] as const;
+
+const programarSchema = z.object({
+  proyectoId: z.uuid(),
+  tecnicoId: z.uuid(),
+  tipo: z.enum(TIPOS),
+  fechaProgramada: z.iso.date(), // formato AAAA-MM-DD
+  objetivo: z.string().trim().min(10).max(1000),
+  instrucciones: z.string().trim().max(2000).nullable().optional(),
+});
+
+// Al reprogramar se puede cambiar todo excepto el proyecto (HU-06).
+const reprogramarSchema = programarSchema
+  .omit({ proyectoId: true })
+  .partial()
+  .refine((datos) => Object.keys(datos).length > 0, 'Debe enviar al menos un campo para modificar');
+
+const filtroSchema = z.object({
+  estado: z.enum(ESTADOS).optional(),
+  proyectoId: z.uuid().optional(),
+  tecnicoId: z.uuid().optional(),
+  desde: z.iso.date().optional(),
+  hasta: z.iso.date().optional(),
+});
+
+// Fecha de hoy en Colombia, en formato AAAA-MM-DD (el servidor podría estar en otra zona horaria).
+function hoyColombia(): string {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+}
+
+// Convierte "2026-10-20" en una fecha sin hora, como la guarda la columna DATE de PostgreSQL.
+const aFecha = (texto: string) => new Date(`${texto}T00:00:00Z`);
+
+// RN-01: el técnico debe existir, tener rol de técnico y estar activo.
+async function verificarTecnico(id: string) {
+  const tecnico = await prisma.usuario.findUnique({ where: { id } });
+  if (!tecnico || tecnico.rol !== 'TECNICO' || !tecnico.activo) {
+    throw new HttpError(400, 'El técnico asignado no existe o no está activo');
+  }
+}
+
+// Genera el siguiente código del año: VIS-2026-035, VIS-2026-036…
+async function siguienteCodigo(): Promise<string> {
+  const prefijo = `VIS-${hoyColombia().slice(0, 4)}-`;
+  const ultima = await prisma.visita.findFirst({
+    where: { codigo: { startsWith: prefijo } },
+    orderBy: { codigo: 'desc' },
+    select: { codigo: true },
+  });
+  const numero = ultima ? Number(ultima.codigo.slice(prefijo.length)) + 1 : 1;
+  return `${prefijo}${String(numero).padStart(3, '0')}`;
+}
+
+// Datos del proyecto y del técnico que acompañan cada visita en las listas.
+const resumen = {
+  proyecto: { select: { id: true, codigo: true, nombre: true, municipio: true, departamento: true } },
+  tecnico: { select: { id: true, nombre: true } },
+} as const;
+
+// GET /api/visitas?estado=&proyectoId=&tecnicoId=&desde=&hasta= → lista con filtros
+visitasRouter.get('/', async (req, res) => {
+  const f = validar(filtroSchema, req.query);
+  const esTecnico = req.usuario!.rol === 'TECNICO';
+
+  const visitas = await prisma.visita.findMany({
+    where: {
+      ...(f.estado ? { estado: f.estado } : {}),
+      ...(f.proyectoId ? { proyectoId: f.proyectoId } : {}),
+      // El técnico solo ve sus visitas (RN-02); el coordinador puede filtrar por técnico.
+      ...(esTecnico ? { tecnicoId: req.usuario!.id } : f.tecnicoId ? { tecnicoId: f.tecnicoId } : {}),
+      ...(f.desde || f.hasta
+        ? {
+            fechaProgramada: {
+              ...(f.desde ? { gte: aFecha(f.desde) } : {}),
+              ...(f.hasta ? { lte: aFecha(f.hasta) } : {}),
+            },
+          }
+        : {}),
+    },
+    orderBy: [{ fechaProgramada: 'asc' }, { codigo: 'asc' }],
+    include: resumen,
+  });
+
+  res.json(visitas);
+});
+
+// GET /api/visitas/tecnicos → técnicos activos para asignar, con su carga de visitas pendientes
+// (va antes de "/:id" para que Express no lo confunda con un id)
+visitasRouter.get('/tecnicos', autorizar('COORDINADOR'), async (_req, res) => {
+  const tecnicos = await prisma.usuario.findMany({
+    where: { rol: 'TECNICO', activo: true },
+    orderBy: { nombre: 'asc' },
+    select: {
+      id: true,
+      nombre: true,
+      _count: { select: { visitasEjecutadas: { where: { estado: { in: ['PROGRAMADA', 'EN_CURSO'] } } } } },
+    },
+  });
+
+  res.json(tecnicos.map((t) => ({ id: t.id, nombre: t.nombre, visitasPendientes: t._count.visitasEjecutadas })));
+});
+
+// GET /api/visitas/:id → detalle completo de una visita
+visitasRouter.get('/:id', async (req, res) => {
+  const id = validar(z.uuid(), req.params.id);
+  const esTecnico = req.usuario!.rol === 'TECNICO';
+
+  const visita = await prisma.visita.findFirst({
+    where: { id, ...(esTecnico ? { tecnicoId: req.usuario!.id } : {}) },
+    include: {
+      ...resumen,
+      coordinador: { select: { id: true, nombre: true } },
+      observaciones: { orderBy: { creadoEn: 'asc' } },
+      compromisos: { orderBy: { fechaLimite: 'asc' } },
+      evidencias: { orderBy: { fechaCaptura: 'asc' } },
+    },
+  });
+
+  if (!visita) {
+    throw new HttpError(404, 'Visita no encontrada');
+  }
+  res.json(visita);
+});
+
+// POST /api/visitas → programar una visita (HU-05)
+visitasRouter.post('/', autorizar('COORDINADOR'), async (req, res) => {
+  const datos = validar(programarSchema, req.body);
+
+  if (datos.fechaProgramada < hoyColombia()) {
+    throw new HttpError(400, 'La fecha programada no puede ser anterior a hoy');
+  }
+
+  const proyecto = await prisma.proyecto.findUnique({ where: { id: datos.proyectoId } });
+  if (!proyecto) {
+    throw new HttpError(400, 'El proyecto no existe');
+  }
+  if (proyecto.estado === 'FINALIZADO') {
+    throw new HttpError(400, 'No se pueden programar visitas en un proyecto finalizado');
+  }
+  await verificarTecnico(datos.tecnicoId);
+
+  const visita = await prisma.visita.create({
+    data: {
+      codigo: await siguienteCodigo(),
+      proyectoId: datos.proyectoId,
+      tecnicoId: datos.tecnicoId,
+      coordinadorId: req.usuario!.id, // quien programa queda registrado como coordinador
+      tipo: datos.tipo,
+      objetivo: datos.objetivo,
+      instrucciones: datos.instrucciones ?? null,
+      fechaProgramada: aFecha(datos.fechaProgramada),
+    },
+    include: resumen,
+  });
+
+  res.status(201).json(visita);
+});
+
+// PATCH /api/visitas/:id → reprogramar o reasignar una visita que no ha iniciado (HU-06, RN-03)
+visitasRouter.patch('/:id', autorizar('COORDINADOR'), async (req, res) => {
+  const id = validar(z.uuid(), req.params.id);
+  const datos = validar(reprogramarSchema, req.body);
+
+  const actual = await prisma.visita.findUnique({ where: { id } });
+  if (!actual) {
+    throw new HttpError(404, 'Visita no encontrada');
+  }
+  if (actual.estado !== 'PROGRAMADA') {
+    throw new HttpError(409, 'Solo se pueden modificar visitas programadas que aún no han iniciado');
+  }
+  if (datos.fechaProgramada && datos.fechaProgramada < hoyColombia()) {
+    throw new HttpError(400, 'La fecha programada no puede ser anterior a hoy');
+  }
+  if (datos.tecnicoId) {
+    await verificarTecnico(datos.tecnicoId);
+  }
+
+  const { fechaProgramada, ...resto } = datos;
+  const visita = await prisma.visita.update({
+    where: { id },
+    data: {
+      ...resto,
+      ...(fechaProgramada ? { fechaProgramada: aFecha(fechaProgramada) } : {}),
+    },
+    include: resumen,
+  });
+
+  res.json(visita);
+});
