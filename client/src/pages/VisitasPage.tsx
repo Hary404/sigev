@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { CalendarClock, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -135,7 +136,11 @@ export function VisitasPage() {
             {!cargando && visitas.length === 0 && <FilaMensaje columnas={7}>No hay visitas con estos filtros.</FilaMensaje>}
             {visitas.map((v) => (
               <TableRow key={v.id}>
-                <TableCell className="font-semibold">{v.codigo}</TableCell>
+                <TableCell className="font-semibold">
+                  <Link to={`/visitas/${v.id}`} className="text-primary underline-offset-4 hover:underline">
+                    {v.codigo}
+                  </Link>
+                </TableCell>
                 <TableCell className="tabular-nums">{formatoFecha(v.fechaProgramada)}</TableCell>
                 <TableCell>
                   <span className="font-medium">{v.proyecto.codigo}</span>

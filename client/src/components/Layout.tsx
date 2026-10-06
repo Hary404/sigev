@@ -21,7 +21,9 @@ export function Layout() {
 
   // Nombre de la sección actual para la ruta de navegación (Inicio / Visitas).
   const seccion = usuario
-    ? MENU[usuario.rol].find((item) => pathname === item.ruta || pathname.startsWith(`${item.ruta}/`))?.texto
+    ? (MENU[usuario.rol].find((item) => pathname === item.ruta || pathname.startsWith(`${item.ruta}/`))?.texto ??
+      // El técnico llega al detalle (/visitas/:id) desde "Mis visitas"
+      (pathname.startsWith('/visitas/') ? 'Detalle de visita' : undefined))
     : undefined;
 
   return (

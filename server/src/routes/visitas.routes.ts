@@ -120,6 +120,8 @@ visitasRouter.get('/:id', async (req, res) => {
     where: { id, ...(esTecnico ? { tecnicoId: req.usuario!.id } : {}) },
     include: {
       ...resumen,
+      // En el detalle también van las coordenadas del proyecto (ubicación de referencia, HU-07)
+      proyecto: { select: { ...resumen.proyecto.select, latitud: true, longitud: true } },
       coordinador: { select: { id: true, nombre: true } },
       observaciones: { orderBy: { creadoEn: 'asc' } },
       compromisos: { orderBy: { fechaLimite: 'asc' } },

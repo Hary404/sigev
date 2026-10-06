@@ -7,7 +7,7 @@ export function RutaProtegida({ roles }: { roles?: Rol[] }) {
   const { usuario, cargando } = useAuth();
 
   if (cargando) {
-    return <p className="p-8 text-slate-500">Cargando…</p>;
+    return <p className="p-8 text-muted-foreground">Cargando…</p>;
   }
   if (!usuario) {
     return <Navigate to="/login" replace />;

@@ -8,6 +8,8 @@ import { PanelProvisional } from './pages/PanelProvisional';
 import { UsuariosPage } from './pages/UsuariosPage';
 import { ProyectosPage } from './pages/ProyectosPage';
 import { VisitasPage } from './pages/VisitasPage';
+import { MisVisitasPage } from './pages/MisVisitasPage';
+import { VisitaDetallePage } from './pages/VisitaDetallePage';
 
 // Envía a cada usuario a la página inicial de su rol.
 function RedireccionInicio() {
@@ -41,11 +43,13 @@ export default function App() {
             <Route path="proyectos" element={<ProyectosPage />} />
           </Route>
 
+          {/* Detalle de una visita: el técnico ve solo las suyas (lo controla la API) */}
+          <Route element={<RutaProtegida roles={['COORDINADOR', 'TECNICO']} />}>
+            <Route path="visitas/:id" element={<VisitaDetallePage />} />
+          </Route>
+
           <Route element={<RutaProtegida roles={['TECNICO']} />}>
-            <Route
-              path="tecnico"
-              element={<PanelProvisional titulo="Mis visitas" descripcion="Visitas asignadas y registro en campo." />}
-            />
+            <Route path="tecnico" element={<MisVisitasPage />} />
           </Route>
         </Route>
       </Route>

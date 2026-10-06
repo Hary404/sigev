@@ -1,4 +1,4 @@
-import type { EstadoProyecto, EstadoVisita } from '@/types';
+import type { EstadoCompromiso, EstadoGeneral, EstadoProyecto, EstadoVisita, Importancia } from '@/types';
 
 // Familias de color para las pastillas de estado (ver components/EstadoBadge.tsx).
 export type Tono = 'azul' | 'ambar' | 'violeta' | 'teal' | 'verde' | 'gris' | 'rojo';
@@ -17,4 +17,22 @@ export const TONO_ESTADO_PROYECTO: Record<EstadoProyecto, Tono> = {
   EN_EJECUCION: 'teal',
   SUSPENDIDO: 'ambar',
   FINALIZADO: 'gris',
+};
+
+export const TONO_ESTADO_GENERAL: Record<EstadoGeneral, Tono> = {
+  SIN_NOVEDADES: 'verde',
+  CON_NOVEDADES: 'ambar',
+  CRITICO: 'rojo',
+};
+
+export const TONO_IMPORTANCIA: Record<Importancia, Tono> = {
+  BAJA: 'gris',
+  MEDIA: 'ambar',
+  ALTA: 'rojo',
+};
+
+export const TONO_ESTADO_COMPROMISO: Record<EstadoCompromiso, Tono> = {
+  PENDIENTE: 'azul',
+  EN_PROGRESO: 'ambar',
+  CUMPLIDO: 'verde',
 };

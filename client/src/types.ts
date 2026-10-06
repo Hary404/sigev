@@ -93,3 +93,90 @@ export interface TecnicoOpcion {
   nombre: string;
   visitasPendientes: number;
 }
+// ---------- Detalle de una visita (HU-07) ----------
+
+export type EstadoGeneral = 'SIN_NOVEDADES' | 'CON_NOVEDADES' | 'CRITICO';
+
+export const NOMBRE_ESTADO_GENERAL: Record<EstadoGeneral, string> = {
+  SIN_NOVEDADES: 'Sin novedades',
+  CON_NOVEDADES: 'Con novedades',
+  CRITICO: 'Crítico',
+};
+
+export type CategoriaObservacion = 'EQUIPOS' | 'SEGURIDAD' | 'INFRAESTRUCTURA' | 'AMBIENTAL' | 'SOCIAL' | 'OTRA';
+
+export const NOMBRE_CATEGORIA: Record<CategoriaObservacion, string> = {
+  EQUIPOS: 'Equipos',
+  SEGURIDAD: 'Seguridad',
+  INFRAESTRUCTURA: 'Infraestructura',
+  AMBIENTAL: 'Ambiental',
+  SOCIAL: 'Social',
+  OTRA: 'Otra',
+};
+
+export type Importancia = 'BAJA' | 'MEDIA' | 'ALTA';
+
+export const NOMBRE_IMPORTANCIA: Record<Importancia, string> = {
+  BAJA: 'Importancia baja',
+  MEDIA: 'Importancia media',
+  ALTA: 'Importancia alta',
+};
+
+export type EstadoObservacion = 'ABIERTA' | 'EN_SEGUIMIENTO' | 'CERRADA';
+
+export const NOMBRE_ESTADO_OBSERVACION: Record<EstadoObservacion, string> = {
+  ABIERTA: 'Abierta',
+  EN_SEGUIMIENTO: 'En seguimiento',
+  CERRADA: 'Cerrada',
+};
+
+export type EstadoCompromiso = 'PENDIENTE' | 'EN_PROGRESO' | 'CUMPLIDO';
+
+export const NOMBRE_ESTADO_COMPROMISO: Record<EstadoCompromiso, string> = {
+  PENDIENTE: 'Pendiente',
+  EN_PROGRESO: 'En progreso',
+  CUMPLIDO: 'Cumplido',
+};
+
+export interface Observacion {
+  id: string;
+  descripcion: string;
+  categoria: CategoriaObservacion;
+  importancia: Importancia;
+  recomendacion: string | null;
+  estado: EstadoObservacion;
+}
+
+export interface Compromiso {
+  id: string;
+  observacionId: string | null;
+  accion: string;
+  responsable: string;
+  fechaLimite: string;
+  estado: EstadoCompromiso;
+}
+
+export interface Evidencia {
+  id: string;
+  descripcion: string | null;
+  tipoMime: string;
+  fechaCaptura: string;
+}
+
+// Lo que devuelve GET /api/visitas/:id
+export interface VisitaDetalle extends Omit<VisitaResumen, 'proyecto'> {
+  proyecto: VisitaResumen['proyecto'] & { latitud: number | null; longitud: number | null };
+  coordinador: { id: string; nombre: string };
+  horaInicio: string | null;
+  horaFin: string | null;
+  latitud: number | null;
+  longitud: number | null;
+  participantes: string | null;
+  avanceObservado: number | null;
+  estadoGeneral: EstadoGeneral | null;
+  conclusion: string | null;
+  revisadaEn: string | null;
+  observaciones: Observacion[];
+  compromisos: Compromiso[];
+  evidencias: Evidencia[];
+}
