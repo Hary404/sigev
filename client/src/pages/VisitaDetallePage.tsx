@@ -6,6 +6,7 @@ import {
   ClipboardList,
   ExternalLink,
   HardHat,
+  Play,
   MapPin,
   Navigation,
   UserRound,
@@ -16,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EstadoBadge } from '@/components/EstadoBadge';
 import { MensajeError } from '@/components/MensajeError';
+import { RegistroVisitaForm } from '@/components/RegistroVisitaForm';
 import { useAuth } from '@/hooks/useAuth';
 import { api } from '@/lib/api';
 import {
@@ -68,12 +70,27 @@ export function VisitaDetallePage() {
 
   const [visita, setVisita] = useState<VisitaDetalle | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [iniciando, setIniciando] = useState(false);
+  const [errorInicio, setErrorInicio] = useState<string | null>(null);
 
   useEffect(() => {
     api<VisitaDetalle>(`/visitas/${id}`)
       .then(setVisita)
       .catch((err) => setError(err instanceof Error ? err.message : 'No se pudo cargar la visita'));
   }, [id]);
+
+  // El técnico inicia la visita: pasa a "En curso" y se guarda la hora de inicio (HU-08, CA1).
+  async function iniciar() {
+    setErrorInicio(null);
+    setIniciando(true);
+    try {
+      setVisita(await api<VisitaDetalle>(`/visitas/${id}/iniciar`, { method: 'POST' }));
+    } catch (err) {
+      setErrorInicio(err instanceof Error ? err.message : 'No se pudo iniciar la visita');
+    } finally {
+      setIniciando(false);
+    }
+  }
 
   const volver = (
     <Button variant="ghost" size="sm" asChild className="-ml-2 w-fit">
@@ -97,6 +114,10 @@ export function VisitaDetallePage() {
 
   const { proyecto } = visita;
   const iniciada = visita.estado !== 'PROGRAMADA';
+  // El técnico registra mientras la visita está en curso.
+  const registrando = esTecnico && visita.estado === 'EN_CURSO';
+  // Solo se puede iniciar desde el día programado.
+  const yaEsLaFecha = visita.fechaProgramada.slice(0, 10) <= hoyLocal();
 
   return (
     <>
@@ -133,20 +154,31 @@ export function VisitaDetallePage() {
             </CardContent>
           </Card>
 
-          {/* Registro en campo: vacío hasta que el técnico inicie la visita (HU-08) */}
+          {/* Registro en campo: formulario mientras está en curso; resumen cuando ya se registró (HU-08) */}
+          {registrando ? (
+            <RegistroVisitaForm visita={visita} onActualizada={setVisita} />
+          ) : (
           <Card>
             <CardHeader>
               <CardTitle className="text-base font-bold">Registro en campo</CardTitle>
             </CardHeader>
             <CardContent>
               {!iniciada ? (
-                <div className="flex flex-col items-center gap-2 py-4 text-center">
+                <div className="flex flex-col items-center gap-3 py-4 text-center">
                   <ClipboardList className="size-8 text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground">
-                    {esTecnico
-                      ? 'Cuando llegues al sitio podrás iniciar el registro de la visita desde aquí.'
-                      : 'El técnico aún no ha iniciado el registro de esta visita.'}
+                  <p className="max-w-sm text-sm text-muted-foreground">
+                    {!esTecnico
+                      ? 'El técnico aún no ha iniciado el registro de esta visita.'
+                      : yaEsLaFecha
+                        ? 'Cuando llegues al sitio, inicia la visita para registrar lo observado.'
+                        : `Podrás iniciar esta visita desde el ${formatoFecha(visita.fechaProgramada)}.`}
                   </p>
+                  {esTecnico && yaEsLaFecha && (
+                    <Button size="lg" onClick={() => void iniciar()} disabled={iniciando}>
+                      <Play /> {iniciando ? 'Iniciando…' : 'Iniciar visita'}
+                    </Button>
+                  )}
+                  {errorInicio && <MensajeError>{errorInicio}</MensajeError>}
                 </div>
               ) : (
                 <div className="grid gap-5 sm:grid-cols-2">
@@ -193,6 +225,7 @@ export function VisitaDetallePage() {
               )}
             </CardContent>
           </Card>
+          )}
 
           {visita.observaciones.length > 0 && (
             <Card>

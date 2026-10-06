@@ -68,6 +68,17 @@ const resumen = {
   tecnico: { select: { id: true, nombre: true } },
 } as const;
 
+// Todo lo que acompaña el detalle de una visita (GET /:id y las acciones del técnico).
+const detalle = {
+  ...resumen,
+  // En el detalle también van las coordenadas del proyecto (ubicación de referencia, HU-07)
+  proyecto: { select: { ...resumen.proyecto.select, latitud: true, longitud: true } },
+  coordinador: { select: { id: true, nombre: true } },
+  observaciones: { orderBy: { creadoEn: 'asc' } },
+  compromisos: { orderBy: { fechaLimite: 'asc' } },
+  evidencias: { orderBy: { fechaCaptura: 'asc' } },
+} as const;
+
 // GET /api/visitas?estado=&proyectoId=&tecnicoId=&desde=&hasta= → lista con filtros
 visitasRouter.get('/', async (req, res) => {
   const f = validar(filtroSchema, req.query);
@@ -118,15 +129,7 @@ visitasRouter.get('/:id', async (req, res) => {
 
   const visita = await prisma.visita.findFirst({
     where: { id, ...(esTecnico ? { tecnicoId: req.usuario!.id } : {}) },
-    include: {
-      ...resumen,
-      // En el detalle también van las coordenadas del proyecto (ubicación de referencia, HU-07)
-      proyecto: { select: { ...resumen.proyecto.select, latitud: true, longitud: true } },
-      coordinador: { select: { id: true, nombre: true } },
-      observaciones: { orderBy: { creadoEn: 'asc' } },
-      compromisos: { orderBy: { fechaLimite: 'asc' } },
-      evidencias: { orderBy: { fechaCaptura: 'asc' } },
-    },
+    include: detalle,
   });
 
   if (!visita) {
@@ -198,5 +201,91 @@ visitasRouter.patch('/:id', autorizar('COORDINADOR'), async (req, res) => {
     include: resumen,
   });
 
+  res.json(visita);
+});
+
+// ---------- Registro de la visita en campo (HU-08) ----------
+
+const ESTADOS_GENERALES = ['SIN_NOVEDADES', 'CON_NOVEDADES', 'CRITICO'] as const;
+
+// Datos que el técnico diligencia en campo. Todos son opcionales mientras sea un borrador.
+const registroSchema = z.object({
+  latitud: z.number().min(-90).max(90).nullable().optional(),
+  longitud: z.number().min(-180).max(180).nullable().optional(),
+  participantes: z.string().trim().max(500).nullable().optional(),
+  avanceObservado: z.number().int().min(0).max(100).nullable().optional(),
+  estadoGeneral: z.enum(ESTADOS_GENERALES).nullable().optional(),
+  conclusion: z.string().trim().max(3000).nullable().optional(),
+});
+
+// Busca una visita del técnico que hizo la petición; otro técnico recibe 404 (RN-02).
+async function visitaPropia(id: string, tecnicoId: string) {
+  const visita = await prisma.visita.findFirst({ where: { id, tecnicoId } });
+  if (!visita) {
+    throw new HttpError(404, 'Visita no encontrada');
+  }
+  return visita;
+}
+
+// Solo se puede registrar información en una visita que está en curso.
+function exigirEnCurso(estado: string) {
+  if (estado !== 'EN_CURSO') {
+    throw new HttpError(409, 'Solo se puede registrar información en una visita en curso');
+  }
+}
+
+// POST /api/visitas/:id/iniciar → el técnico inicia la visita (HU-08, CA1)
+visitasRouter.post('/:id/iniciar', autorizar('TECNICO'), async (req, res) => {
+  const id = validar(z.uuid(), req.params.id);
+  const actual = await visitaPropia(id, req.usuario!.id);
+
+  if (actual.estado !== 'PROGRAMADA') {
+    throw new HttpError(409, 'La visita ya fue iniciada');
+  }
+  // La columna es DATE (medianoche UTC); se compara solo la parte AAAA-MM-DD.
+  if (actual.fechaProgramada.toISOString().slice(0, 10) > hoyColombia()) {
+    throw new HttpError(409, 'La visita solo se puede iniciar desde la fecha programada');
+  }
+
+  const visita = await prisma.visita.update({
+    where: { id },
+    data: { estado: 'EN_CURSO', horaInicio: new Date() },
+    include: detalle,
+  });
+  res.json(visita);
+});
+
+// PATCH /api/visitas/:id/registro → guardar borrador del registro en campo (HU-08)
+visitasRouter.patch('/:id/registro', autorizar('TECNICO'), async (req, res) => {
+  const id = validar(z.uuid(), req.params.id);
+  const datos = validar(registroSchema, req.body);
+  const actual = await visitaPropia(id, req.usuario!.id);
+  exigirEnCurso(actual.estado);
+
+  const visita = await prisma.visita.update({ where: { id }, data: datos, include: detalle });
+  res.json(visita);
+});
+
+// POST /api/visitas/:id/finalizar → guarda los últimos datos y cierra el registro (HU-08, CA3)
+visitasRouter.post('/:id/finalizar', autorizar('TECNICO'), async (req, res) => {
+  const id = validar(z.uuid(), req.params.id);
+  const datos = validar(registroSchema, req.body ?? {});
+  const actual = await visitaPropia(id, req.usuario!.id);
+  exigirEnCurso(actual.estado);
+
+  // RN: una visita no se finaliza sin estado general ni conclusión.
+  const final = { ...actual, ...datos };
+  const faltan: string[] = [];
+  if (!final.estadoGeneral) faltan.push('estado general');
+  if (!final.conclusion?.trim()) faltan.push('conclusión');
+  if (faltan.length > 0) {
+    throw new HttpError(400, `Para finalizar la visita falta: ${faltan.join(' y ')}`);
+  }
+
+  const visita = await prisma.visita.update({
+    where: { id },
+    data: { ...datos, estado: 'REGISTRADA', horaFin: new Date() },
+    include: detalle,
+  });
   res.json(visita);
 });
