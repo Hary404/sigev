@@ -7,6 +7,7 @@ import { LoginPage } from './pages/LoginPage';
 import { PanelProvisional } from './pages/PanelProvisional';
 import { UsuariosPage } from './pages/UsuariosPage';
 import { ProyectosPage } from './pages/ProyectosPage';
+import { VisitasPage } from './pages/VisitasPage';
 
 // Envía a cada usuario a la página inicial de su rol.
 function RedireccionInicio() {
@@ -33,6 +34,7 @@ export default function App() {
               path="coordinador"
               element={<PanelProvisional titulo="Panel de resumen" descripcion="Programación y seguimiento de visitas." />}
             />
+            <Route path="visitas" element={<VisitasPage />} />
           </Route>
 
           <Route element={<RutaProtegida roles={['COORDINADOR', 'ADMINISTRADOR']} />}>
