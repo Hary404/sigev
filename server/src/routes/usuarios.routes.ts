@@ -35,6 +35,7 @@ const crearSchema = z.object({
 const editarSchema = z
   .object({
     nombre: z.string().trim().min(3).max(100).optional(),
+    correo: z.string().trim().toLowerCase().pipe(z.email()).optional(),
     rol: rolSchema.optional(),
     activo: z.boolean().optional(),
     password: passwordSchema.optional(),
@@ -85,6 +86,13 @@ usuariosRouter.patch('/:id', async (req, res) => {
   const existente = await prisma.usuario.findUnique({ where: { id } });
   if (!existente) {
     throw new HttpError(404, 'Usuario no encontrado');
+  }
+
+    if (datos.correo && datos.correo !== existente.correo) {
+    const repetido = await prisma.usuario.findUnique({ where: { correo: datos.correo } });
+    if (repetido) {
+      throw new HttpError(409, 'Ya existe un usuario con ese correo');
+    }
   }
 
   const { password, ...resto } = datos;
