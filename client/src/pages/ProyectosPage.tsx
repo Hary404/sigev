@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
-import { api } from '../lib/api';
-import { useAuth } from '../hooks/useAuth';
-import { ProyectoForm } from '../components/ProyectoForm';
-import { NOMBRE_ESTADO_PROYECTO, type EstadoProyecto, type Proyecto } from '../types';
-
-const COLOR_ESTADO: Record<EstadoProyecto, string> = {
-  PLANIFICADO: 'bg-sky-100 text-sky-800',
-  EN_EJECUCION: 'bg-emerald-100 text-emerald-800',
-  SUSPENDIDO: 'bg-amber-100 text-amber-800',
-  FINALIZADO: 'bg-slate-200 text-slate-600',
-};
+import { MapPin, Pencil, Plus, Search } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { EstadoBadge } from '@/components/EstadoBadge';
+import { FilaMensaje } from '@/components/FilaMensaje';
+import { MensajeError } from '@/components/MensajeError';
+import { PageHeader } from '@/components/PageHeader';
+import { ProyectoForm } from '@/components/ProyectoForm';
+import { useAuth } from '@/hooks/useAuth';
+import { api } from '@/lib/api';
+import { TONO_ESTADO_PROYECTO } from '@/lib/estados';
+import { NOMBRE_ESTADO_PROYECTO, type Proyecto } from '@/types';
 
 export function ProyectosPage() {
   const { usuario } = useAuth();
@@ -47,19 +50,22 @@ export function ProyectosPage() {
     setFormulario(null);
   }
 
+  const columnas = puedeEditar ? 6 : 5;
+
   return (
-    <section className="grid gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Proyectos de referencia</h1>
-          <p className="text-sm text-slate-600">Proyectos energéticos sobre los que se programan las visitas.</p>
-        </div>
-        {puedeEditar && formulario === null && (
-          <button onClick={() => setFormulario('nuevo')} className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
-            + Nuevo proyecto
-          </button>
-        )}
-      </div>
+    <>
+      <PageHeader
+        titulo="Proyectos"
+        descripcion="Proyectos energéticos sobre los que se programan las visitas."
+        acciones={
+          puedeEditar &&
+          formulario === null && (
+            <Button size="lg" onClick={() => setFormulario('nuevo')}>
+              <Plus /> Nuevo proyecto
+            </Button>
+          )
+        }
+      />
 
       {formulario !== null && (
         <ProyectoForm
@@ -70,66 +76,69 @@ export function ProyectosPage() {
         />
       )}
 
-      <input
-        type="search"
-        aria-label="Buscar proyectos"
-        placeholder="Buscar por código, nombre, municipio o departamento"
-        value={busqueda}
-        onChange={(e) => setBusqueda(e.target.value)}
-        className="w-full max-w-md rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
-      />
+      <div className="relative w-full max-w-md">
+        <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          aria-label="Buscar proyectos"
+          placeholder="Buscar por código, nombre, municipio o departamento"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          className="pl-9"
+        />
+      </div>
 
-      {error && <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {error && <MensajeError>{error}</MensajeError>}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white">
-        <table className="w-full min-w-[680px] text-left text-sm">
-          <thead className="border-b-2 border-slate-300 bg-slate-50 text-slate-700">
-            <tr>
-              <th className="px-4 py-3 font-semibold">Código</th>
-              <th className="px-4 py-3 font-semibold">Nombre</th>
-              <th className="px-4 py-3 font-semibold">Ubicación</th>
-              <th className="px-4 py-3 font-semibold">Estado</th>
-              <th className="px-4 py-3 text-right font-semibold">Visitas</th>
-              {puedeEditar && <th className="px-4 py-3"><span className="sr-only">Acciones</span></th>}
-            </tr>
-          </thead>
-          <tbody>
-            {cargando && (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-500">Cargando proyectos…</td></tr>
-            )}
+      <Card className="gap-0 py-0">
+        <Table className="min-w-[720px]">
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead>Código</TableHead>
+              <TableHead>Nombre</TableHead>
+              <TableHead>Ubicación</TableHead>
+              <TableHead>Estado</TableHead>
+              <TableHead className="text-right">Visitas</TableHead>
+              {puedeEditar && (
+                <TableHead>
+                  <span className="sr-only">Acciones</span>
+                </TableHead>
+              )}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {cargando && <FilaMensaje columnas={columnas}>Cargando proyectos…</FilaMensaje>}
             {!cargando && proyectos.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-slate-500">
-                  {busqueda.trim() ? `No se encontraron proyectos con «${busqueda.trim()}».` : 'Aún no hay proyectos registrados.'}
-                </td>
-              </tr>
+              <FilaMensaje columnas={columnas}>
+                {busqueda.trim() ? `No se encontraron proyectos con «${busqueda.trim()}».` : 'Aún no hay proyectos registrados.'}
+              </FilaMensaje>
             )}
             {proyectos.map((p) => (
-              <tr key={p.id} className="border-b border-slate-200">
-                <td className="whitespace-nowrap px-4 py-3 font-semibold">{p.codigo}</td>
-                <td className="px-4 py-3">{p.nombre}</td>
-                <td className="px-4 py-3">{p.municipio}, {p.departamento}</td>
-                <td className="px-4 py-3">
-                  <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${COLOR_ESTADO[p.estado]}`}>
-                    {NOMBRE_ESTADO_PROYECTO[p.estado]}
+              <TableRow key={p.id}>
+                <TableCell className="font-semibold">{p.codigo}</TableCell>
+                <TableCell className="whitespace-normal">{p.nombre}</TableCell>
+                <TableCell>
+                  <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                    <MapPin className="size-3.5" />
+                    {p.municipio}, {p.departamento}
                   </span>
-                </td>
-                <td className="px-4 py-3 text-right tabular-nums">{p._count?.visitas ?? 0}</td>
+                </TableCell>
+                <TableCell>
+                  <EstadoBadge tono={TONO_ESTADO_PROYECTO[p.estado]}>{NOMBRE_ESTADO_PROYECTO[p.estado]}</EstadoBadge>
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{p._count?.visitas ?? 0}</TableCell>
                 {puedeEditar && (
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      onClick={() => setFormulario(p)}
-                      className="rounded-md border border-slate-400 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                    >
-                      Editar
-                    </button>
-                  </td>
+                  <TableCell className="text-right">
+                    <Button variant="outline" size="sm" onClick={() => setFormulario(p)}>
+                      <Pencil /> Editar
+                    </Button>
+                  </TableCell>
                 )}
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+          </TableBody>
+        </Table>
+      </Card>
+    </>
   );
 }

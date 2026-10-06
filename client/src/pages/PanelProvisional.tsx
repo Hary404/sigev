@@ -1,11 +1,24 @@
+import { Construction } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
+import { EstadoBadge } from '@/components/EstadoBadge';
+import { PageHeader } from '@/components/PageHeader';
+
+// Pantalla temporal para las secciones que aún no se han construido.
 export function PanelProvisional({ titulo, descripcion }: { titulo: string; descripcion: string }) {
   return (
-    <section className="rounded-xl border border-slate-300 bg-white p-6">
-      <h1 className="text-xl font-bold text-slate-900">{titulo}</h1>
-      <p className="mt-1 text-slate-600">{descripcion}</p>
-      <p className="mt-4 inline-block rounded-full border border-dashed border-slate-400 px-3 py-1 text-xs text-slate-500">
-        En construcción
-      </p>
-    </section>
+    <>
+      <PageHeader titulo={titulo} descripcion={descripcion} />
+      <Card>
+        <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+          <div className="flex size-12 items-center justify-center rounded-xl bg-solar/15 text-warning">
+            <Construction className="size-6" />
+          </div>
+          <EstadoBadge tono="ambar">En construcción</EstadoBadge>
+          <p className="max-w-sm text-sm text-muted-foreground">
+            Esta sección se construirá en las siguientes historias de usuario.
+          </p>
+        </CardContent>
+      </Card>
+    </>
   );
 }

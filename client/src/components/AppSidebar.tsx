@@ -1,0 +1,97 @@
+import { NavLink, useLocation } from 'react-router';
+import { CalendarCheck, ClipboardList, FolderKanban, LayoutDashboard, Users, Zap, type LucideIcon } from 'lucide-react';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+} from '@/components/ui/sidebar';
+import { useAuth } from '@/hooks/useAuth';
+import { MENU, type Rol } from '@/types';
+
+// Ícono de cada sección del menú.
+const ICONOS: Record<string, LucideIcon> = {
+  '/admin': Users,
+  '/coordinador': LayoutDashboard,
+  '/visitas': CalendarCheck,
+  '/proyectos': FolderKanban,
+  '/tecnico': ClipboardList,
+};
+
+const TITULO_GRUPO: Record<Rol, string> = {
+  ADMINISTRADOR: 'Administración',
+  COORDINADOR: 'Coordinación',
+  TECNICO: 'Trabajo de campo',
+};
+
+export function AppSidebar() {
+  const { usuario } = useAuth();
+  const { pathname } = useLocation();
+  if (!usuario) return null;
+
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton size="lg" asChild>
+              <NavLink to="/">
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                  <Zap className="size-4" />
+                </div>
+                <div className="grid flex-1 text-left leading-tight">
+                  <span className="font-heading text-base font-bold text-white">SIGEV</span>
+                  <span className="text-xs text-sidebar-foreground/70">Visitas técnicas ZNI</span>
+                </div>
+              </NavLink>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-sidebar-foreground/60">{TITULO_GRUPO[usuario.rol]}</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {MENU[usuario.rol].map((item) => {
+                const Icono = ICONOS[item.ruta] ?? LayoutDashboard;
+                const activo = pathname === item.ruta || pathname.startsWith(`${item.ruta}/`);
+                return (
+                  <SidebarMenuItem key={item.ruta}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={activo}
+                      tooltip={item.texto}
+                      // Opción activa: barra ámbar a la izquierda e ícono ámbar
+                      className="h-9 data-active:shadow-[inset_3px_0_0_var(--sidebar-primary)] data-active:[&>svg]:text-sidebar-primary"
+                    >
+                      <NavLink to={item.ruta}>
+                        <Icono />
+                        <span>{item.texto}</span>
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarFooter>
+        <p className="px-2 text-xs text-sidebar-foreground/60 group-data-[collapsible=icon]:hidden">
+          Prototipo académico · datos simulados
+        </p>
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
+  );
+}

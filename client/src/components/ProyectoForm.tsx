@@ -1,6 +1,13 @@
 import { useState } from 'react';
-import { api } from '../lib/api';
-import { NOMBRE_ESTADO_PROYECTO, type EstadoProyecto, type Proyecto } from '../types';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Campo } from '@/components/Campo';
+import { MensajeError } from '@/components/MensajeError';
+import { SelectNativo } from '@/components/SelectNativo';
+import { api } from '@/lib/api';
+import { NOMBRE_ESTADO_PROYECTO, type EstadoProyecto, type Proyecto } from '@/types';
 
 const DEPARTAMENTOS = [
   'Amazonas', 'Antioquia', 'Arauca', 'Archipiélago de San Andrés', 'Atlántico', 'Bogotá D.C.', 'Bolívar',
@@ -10,10 +17,6 @@ const DEPARTAMENTOS = [
 ];
 
 const ESTADOS = Object.keys(NOMBRE_ESTADO_PROYECTO) as EstadoProyecto[];
-
-const claseInput =
-  'w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-sm focus:border-slate-900 focus:outline-none';
-const claseLabel = 'grid gap-1 text-sm font-semibold text-slate-700';
 
 // Convierte el texto de una coordenada en número, o null si está vacía.
 function aNumero(texto: string): number | null {
@@ -72,69 +75,73 @@ export function ProyectoForm({ proyecto, onGuardado, onCancelar }: Props) {
   }
 
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        void enviar();
-      }}
-      className="grid gap-4 rounded-xl border border-slate-300 bg-white p-5"
-    >
-      <h2 className="text-lg font-bold text-slate-900">
-        {proyecto ? `Editar ${proyecto.codigo}` : 'Nuevo proyecto de referencia'}
-      </h2>
+    <Card>
+      <form
+        className="contents"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void enviar();
+        }}
+      >
+        <CardHeader>
+          <CardTitle className="text-lg font-bold">
+            {proyecto ? `Editar ${proyecto.codigo}` : 'Nuevo proyecto de referencia'}
+          </CardTitle>
+          <CardDescription>Datos básicos y ubicación del proyecto energético.</CardDescription>
+        </CardHeader>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={claseLabel}>
-          Código
-          <input className={claseInput} required placeholder="PRY-040" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
-        </label>
-        <label className={claseLabel}>
-          Estado
-          <select className={claseInput} value={estado} onChange={(e) => setEstado(e.target.value as EstadoProyecto)}>
-            {ESTADOS.map((e) => (
-              <option key={e} value={e}>{NOMBRE_ESTADO_PROYECTO[e]}</option>
-            ))}
-          </select>
-        </label>
-        <label className={`${claseLabel} sm:col-span-2`}>
-          Nombre
-          <input className={claseInput} required minLength={3} value={nombre} onChange={(e) => setNombre(e.target.value)} />
-        </label>
-        <label className={claseLabel}>
-          Departamento
-          <input className={claseInput} required list="departamentos" value={departamento} onChange={(e) => setDepartamento(e.target.value)} />
-          <datalist id="departamentos">
-            {DEPARTAMENTOS.map((d) => <option key={d} value={d} />)}
-          </datalist>
-        </label>
-        <label className={claseLabel}>
-          Municipio
-          <input className={claseInput} required value={municipio} onChange={(e) => setMunicipio(e.target.value)} />
-        </label>
-        <label className={claseLabel}>
-          Latitud <span className="font-normal text-slate-500">(opcional)</span>
-          <input className={claseInput} inputMode="decimal" placeholder="5.7106" value={latitud} onChange={(e) => setLatitud(e.target.value)} />
-        </label>
-        <label className={claseLabel}>
-          Longitud <span className="font-normal text-slate-500">(opcional)</span>
-          <input className={claseInput} inputMode="decimal" placeholder="-77.2706" value={longitud} onChange={(e) => setLongitud(e.target.value)} />
-        </label>
-        <label className={`${claseLabel} sm:col-span-2`}>
-          Descripción <span className="font-normal text-slate-500">(opcional)</span>
-          <textarea className={`${claseInput} min-h-20`} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
-        </label>
-      </div>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <Campo etiqueta="Código" ayuda="Letras mayúsculas, números y guiones.">
+            <Input required placeholder="PRY-040" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
+          </Campo>
+          <Campo etiqueta="Estado">
+            <SelectNativo value={estado} onChange={(e) => setEstado(e.target.value as EstadoProyecto)}>
+              {ESTADOS.map((e) => (
+                <option key={e} value={e}>
+                  {NOMBRE_ESTADO_PROYECTO[e]}
+                </option>
+              ))}
+            </SelectNativo>
+          </Campo>
+          <Campo etiqueta="Nombre" className="sm:col-span-2">
+            <Input required minLength={3} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+          </Campo>
+          <Campo etiqueta="Departamento">
+            <Input required list="departamentos" value={departamento} onChange={(e) => setDepartamento(e.target.value)} />
+            <datalist id="departamentos">
+              {DEPARTAMENTOS.map((d) => (
+                <option key={d} value={d} />
+              ))}
+            </datalist>
+          </Campo>
+          <Campo etiqueta="Municipio">
+            <Input required value={municipio} onChange={(e) => setMunicipio(e.target.value)} />
+          </Campo>
+          <Campo etiqueta="Latitud" opcional>
+            <Input inputMode="decimal" placeholder="5.7106" value={latitud} onChange={(e) => setLatitud(e.target.value)} />
+          </Campo>
+          <Campo etiqueta="Longitud" opcional>
+            <Input inputMode="decimal" placeholder="-77.2706" value={longitud} onChange={(e) => setLongitud(e.target.value)} />
+          </Campo>
+          <Campo etiqueta="Descripción" opcional className="sm:col-span-2">
+            <Textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
+          </Campo>
+          {error && (
+            <div className="sm:col-span-2">
+              <MensajeError>{error}</MensajeError>
+            </div>
+          )}
+        </CardContent>
 
-      {error && <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-
-      <div className="flex justify-end gap-3">
-        <button type="button" onClick={onCancelar} className="rounded-md border border-slate-400 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">
-          Cancelar
-        </button>
-        <button type="submit" disabled={enviando} className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-60">
-          {enviando ? 'Guardando…' : 'Guardar'}
-        </button>
-      </div>
-    </form>
+        <CardFooter className="justify-end gap-2">
+          <Button type="button" variant="ghost" size="lg" onClick={onCancelar}>
+            Cancelar
+          </Button>
+          <Button type="submit" size="lg" disabled={enviando}>
+            {enviando ? 'Guardando…' : 'Guardar'}
+          </Button>
+        </CardFooter>
+      </form>
+    </Card>
   );
 }

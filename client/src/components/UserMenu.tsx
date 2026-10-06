@@ -1,0 +1,55 @@
+import { useNavigate } from 'react-router';
+import { ChevronDown, LogOut } from 'lucide-react';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { useAuth } from '@/hooks/useAuth';
+import { iniciales } from '@/lib/texto';
+import { NOMBRE_ROL } from '@/types';
+
+export function UserMenu() {
+  const { usuario, cerrarSesion } = useAuth();
+  const navigate = useNavigate();
+  if (!usuario) return null;
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="h-10 gap-2 px-2">
+          <Avatar className="size-8">
+            <AvatarFallback className="bg-accent text-xs font-semibold text-accent-foreground">
+              {iniciales(usuario.nombre)}
+            </AvatarFallback>
+          </Avatar>
+          <span className="hidden text-left leading-tight sm:grid">
+            <span className="text-sm font-semibold">{usuario.nombre}</span>
+            <span className="text-xs text-muted-foreground">{NOMBRE_ROL[usuario.rol]}</span>
+          </span>
+          <ChevronDown className="hidden size-4 text-muted-foreground sm:block" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel className="grid">
+          <span>{usuario.nombre}</span>
+          <span className="text-xs font-normal text-muted-foreground">{usuario.correo}</span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={() => {
+            cerrarSesion();
+            navigate('/login', { replace: true });
+          }}
+        >
+          <LogOut /> Cerrar sesión
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

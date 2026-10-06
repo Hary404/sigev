@@ -1,1 +1,162 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+/* Fuentes instaladas en el proyecto (funcionan sin internet) */
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Conecta las variables del tema con las clases de Tailwind (bg-primary, text-muted-foreground, etc.) */
+@theme inline {
+  --font-sans: "Geist Variable", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --font-heading: "Plus Jakarta Sans Variable", "Geist Variable", "Segoe UI", system-ui, sans-serif;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-solar: var(--solar);
+  --color-solar-foreground: var(--solar-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+/* ---------- Tema "Territorio" · modo claro ---------- */
+:root {
+  --radius: 0.625rem;
+
+  --background: oklch(0.968 0.005 117.9);        /* #f4f5f1 blanco cálido */
+  --foreground: oklch(0.276 0.022 210.5);        /* #1b2b2e texto principal */
+  --card: oklch(1 0 0);                          /* tarjetas blancas */
+  --card-foreground: oklch(0.276 0.022 210.5);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.276 0.022 210.5);
+
+  --primary: oklch(0.511 0.086 186.4);           /* #0f766e verde azulado */
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.954 0.007 132.4);         /* #eef1ec */
+  --secondary-foreground: oklch(0.276 0.022 210.5);
+  --muted: oklch(0.959 0.006 128.5);             /* #f0f2ee */
+  --muted-foreground: oklch(0.524 0.020 183.0);  /* #5e6e6b texto secundario */
+  --accent: oklch(0.947 0.015 181.8);            /* #e3f1ee verde azulado muy claro */
+  --accent-foreground: oklch(0.387 0.064 185.7); /* #0b4f49 */
+  --destructive: oklch(0.500 0.182 29.5);        /* #b42318 */
+  --success: oklch(0.527 0.137 150.1);           /* #15803d */
+  --warning: oklch(0.592 0.132 62.3);            /* #b4690e */
+  --solar: oklch(0.787 0.147 73.0);              /* #f2a93b ámbar, acento de marca */
+  --solar-foreground: oklch(0.322 0.048 208.1);  /* #0e3a40 */
+
+  --border: oklch(0.915 0.011 118.0);            /* #e2e4dc */
+  --input: oklch(0.874 0.013 126.4);             /* #d3d7ce */
+  --ring: oklch(0.511 0.086 186.4);
+
+  --chart-1: oklch(0.511 0.086 186.4);           /* verde azulado */
+  --chart-2: oklch(0.787 0.147 73.0);            /* ámbar */
+  --chart-3: oklch(0.594 0.167 259.3);           /* azul */
+  --chart-4: oklch(0.527 0.137 150.1);           /* verde */
+  --chart-5: oklch(0.569 0.180 291.8);           /* violeta */
+
+  /* Menú lateral: petróleo oscuro en los dos modos */
+  --sidebar: oklch(0.322 0.048 208.1);           /* #0e3a40 */
+  --sidebar-foreground: oklch(0.900 0.021 189.5);/* #cfe3e1 */
+  --sidebar-primary: oklch(0.787 0.147 73.0);    /* ámbar */
+  --sidebar-primary-foreground: oklch(0.322 0.048 208.1);
+  --sidebar-accent: oklch(0.386 0.046 206.1);    /* #234b50 */
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-border: oklch(0.381 0.050 207.1);    /* #1d4a50 */
+  --sidebar-ring: oklch(0.787 0.147 73.0);
+}
+
+/* ---------- Tema "Territorio" · modo oscuro ---------- */
+.dark {
+  --background: oklch(0.189 0.013 214.8);        /* #0d1517 */
+  --foreground: oklch(0.936 0.010 181.4);        /* #e3ecea */
+  --card: oklch(0.230 0.016 210.0);              /* #141f21 */
+  --card-foreground: oklch(0.936 0.010 181.4);
+  --popover: oklch(0.246 0.017 208.9);           /* #172325 */
+  --popover-foreground: oklch(0.936 0.010 181.4);
+
+  --primary: oklch(0.693 0.114 183.1);           /* #2bb3a3 */
+  --primary-foreground: oklch(0.222 0.032 184.8);/* #06201d */
+  --secondary: oklch(0.262 0.018 207.9);
+  --secondary-foreground: oklch(0.936 0.010 181.4);
+  --muted: oklch(0.250 0.017 208.9);
+  --muted-foreground: oklch(0.678 0.021 188.6);  /* #8a9c9a */
+  --accent: oklch(0.288 0.032 192.3);            /* #16302f */
+  --accent-foreground: oklch(0.868 0.070 184.6); /* #9fe3d9 */
+  --destructive: oklch(0.737 0.133 26.9);        /* #f2877c */
+  --success: oklch(0.800 0.182 151.7);
+  --warning: oklch(0.822 0.139 78.7);
+  --solar: oklch(0.787 0.147 73.0);
+  --solar-foreground: oklch(0.235 0.031 209.9);
+
+  --border: oklch(0.297 0.018 190.4);            /* #23302f */
+  --input: oklch(0.339 0.020 201.3);             /* #2c3b3c */
+  --ring: oklch(0.693 0.114 183.1);
+
+  --chart-1: oklch(0.693 0.114 183.1);
+  --chart-2: oklch(0.822 0.139 78.7);
+  --chart-3: oklch(0.680 0.140 259.3);
+  --chart-4: oklch(0.800 0.182 151.7);
+  --chart-5: oklch(0.680 0.150 291.8);
+
+  --sidebar: oklch(0.235 0.031 209.9);           /* #0a2226 */
+  --sidebar-foreground: oklch(0.799 0.030 188.4);/* #a9c4c1 */
+  --sidebar-primary: oklch(0.787 0.147 73.0);
+  --sidebar-primary-foreground: oklch(0.235 0.031 209.9);
+  --sidebar-accent: oklch(0.311 0.037 206.5);    /* #17363a */
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-border: oklch(0.300 0.038 209.3);    /* #143338 */
+  --sidebar-ring: oklch(0.787 0.147 73.0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading;
+  }
+  /* Calendarios y listas nativas del navegador también en oscuro */
+  .dark {
+    color-scheme: dark;
+  }
+}
