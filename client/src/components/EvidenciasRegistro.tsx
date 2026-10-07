@@ -12,7 +12,7 @@ import { fechaHoraCaptura } from '@/lib/fechas';
 import { comprimirImagen, tamanoLegible } from '@/lib/imagenes';
 import type { Evidencia, Observacion } from '@/types';
 
-const MAX_FOTOS = 10; // el servidor aplica el mismo límite
+const MAX_FOTOS = 20; // RN-09; el servidor aplica el mismo límite
 
 // Foto ya comprimida que todavía no se ha subido.
 interface Pendiente {

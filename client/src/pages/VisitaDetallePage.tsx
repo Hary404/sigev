@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EstadoBadge } from '@/components/EstadoBadge';
 import { MensajeError } from '@/components/MensajeError';
+import { CompromisosRegistro } from '@/components/CompromisosRegistro';
 import { EvidenciasRegistro } from '@/components/EvidenciasRegistro';
 import { GaleriaEvidencias } from '@/components/GaleriaEvidencias';
 import { ObservacionesRegistro } from '@/components/ObservacionesRegistro';
@@ -244,6 +245,13 @@ export function VisitaDetallePage() {
                 observaciones={visita.observaciones}
                 onCambio={(evidencias) => setVisita((v) => v && { ...v, evidencias })}
               />
+              <CompromisosRegistro
+                visitaId={visita.id}
+                fechaVisita={visita.fechaProgramada.slice(0, 10)}
+                compromisos={visita.compromisos}
+                observaciones={visita.observaciones}
+                onCambio={(compromisos) => setVisita((v) => v && { ...v, compromisos })}
+              />
             </>
           )}
 
@@ -287,7 +295,7 @@ export function VisitaDetallePage() {
             </Card>
           )}
 
-          {visita.compromisos.length > 0 && (
+          {!registrando && visita.compromisos.length > 0 && (
             <Card>
               <CardHeader>
                 <CardTitle className="text-base font-bold">Compromisos ({visita.compromisos.length})</CardTitle>

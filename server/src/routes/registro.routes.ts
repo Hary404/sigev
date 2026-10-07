@@ -9,13 +9,13 @@ import { HttpError } from '../middlewares/error.middleware.js';
 import { validar } from '../utils/validacion.js';
 import { exigirEnCurso, visitaPropia } from '../utils/visitas.js';
 
-// Rutas que cuelgan de una visita: /api/visitas/:id/observaciones y /api/visitas/:id/evidencias (HU-09).
+// Rutas que cuelgan de una visita: /api/visitas/:id/observaciones, /evidencias y /compromisos (HU-09 a HU-11).
 // "mergeParams" permite leer el :id de la visita definido en el router padre.
 export const registroRouter = Router({ mergeParams: true });
 
 // Carpeta donde se guardan las fotos (está en .gitignore; nunca se sube al repositorio).
 const CARPETA_EVIDENCIAS = path.resolve(process.cwd(), 'uploads', 'evidencias');
-const MAX_FOTOS_POR_VISITA = 10;
+const MAX_FOTOS_POR_VISITA = 20; // RN-09
 const MAX_BYTES_FOTO = 3 * 1024 * 1024; // 3 MB; el cliente ya las comprime antes de enviarlas
 
 // ---------- Observaciones ----------
@@ -71,6 +71,84 @@ registroRouter.delete('/observaciones/:obsId', autorizar('TECNICO'), async (req,
   await observacionDeVisita(obsId, visitaId);
 
   await prisma.observacion.delete({ where: { id: obsId } });
+  res.status(204).end();
+});
+
+// ---------- Compromisos (HU-11) ----------
+
+const compromisoSchema = z.object({
+  accion: z.string().trim().min(5).max(500),
+  responsable: z.string().trim().min(3).max(200),
+  fechaLimite: z.iso.date(), // AAAA-MM-DD
+  observacionId: z.uuid().nullable().optional(),
+});
+
+// RN-06: la fecha límite no puede ser anterior a la fecha de la visita.
+function validarFechaLimite(fechaLimite: string, fechaVisita: Date) {
+  const diaVisita = fechaVisita.toISOString().slice(0, 10);
+  if (fechaLimite < diaVisita) {
+    throw new HttpError(400, 'La fecha límite no puede ser anterior a la fecha de la visita');
+  }
+}
+
+async function compromisoDeVisita(compromisoId: string, visitaId: string) {
+  const compromiso = await prisma.compromiso.findFirst({ where: { id: compromisoId, visitaId } });
+  if (!compromiso) {
+    throw new HttpError(404, 'Compromiso no encontrado');
+  }
+  return compromiso;
+}
+
+// POST /api/visitas/:id/compromisos → registrar un compromiso (estado inicial: Pendiente)
+registroRouter.post('/compromisos', autorizar('TECNICO'), async (req, res) => {
+  const visitaId = validar(z.uuid(), req.params.id);
+  const datos = validar(compromisoSchema, req.body);
+  const visita = await visitaPropia(visitaId, req.usuario!.id);
+  exigirEnCurso(visita.estado);
+  validarFechaLimite(datos.fechaLimite, visita.fechaProgramada);
+  if (datos.observacionId) {
+    await observacionDeVisita(datos.observacionId, visitaId); // CA3: solo observaciones de la misma visita
+  }
+
+  const compromiso = await prisma.compromiso.create({
+    data: {
+      visitaId,
+      accion: datos.accion,
+      responsable: datos.responsable,
+      fechaLimite: new Date(`${datos.fechaLimite}T00:00:00Z`),
+      observacionId: datos.observacionId ?? null,
+    },
+  });
+  res.status(201).json(compromiso);
+});
+
+// PATCH /api/visitas/:id/compromisos/:compId → corregir un compromiso mientras la visita está en curso
+registroRouter.patch('/compromisos/:compId', autorizar('TECNICO'), async (req, res) => {
+  const visitaId = validar(z.uuid(), req.params.id);
+  const compId = validar(z.uuid(), req.params.compId);
+  const datos = validar(compromisoSchema.partial(), req.body);
+  const visita = await visitaPropia(visitaId, req.usuario!.id);
+  exigirEnCurso(visita.estado);
+  await compromisoDeVisita(compId, visitaId);
+  if (datos.fechaLimite) validarFechaLimite(datos.fechaLimite, visita.fechaProgramada);
+  if (datos.observacionId) await observacionDeVisita(datos.observacionId, visitaId);
+
+  const { fechaLimite, ...resto } = datos;
+  const compromiso = await prisma.compromiso.update({
+    where: { id: compId },
+    data: { ...resto, ...(fechaLimite ? { fechaLimite: new Date(`${fechaLimite}T00:00:00Z`) } : {}) },
+  });
+  res.json(compromiso);
+});
+
+// DELETE /api/visitas/:id/compromisos/:compId → quitar un compromiso mientras la visita está en curso
+registroRouter.delete('/compromisos/:compId', autorizar('TECNICO'), async (req, res) => {
+  const visitaId = validar(z.uuid(), req.params.id);
+  const compId = validar(z.uuid(), req.params.compId);
+  exigirEnCurso((await visitaPropia(visitaId, req.usuario!.id)).estado);
+  await compromisoDeVisita(compId, visitaId);
+
+  await prisma.compromiso.delete({ where: { id: compId } });
   res.status(204).end();
 });
 
