@@ -17,6 +17,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EstadoBadge } from '@/components/EstadoBadge';
 import { MensajeError } from '@/components/MensajeError';
+import { EvidenciasRegistro } from '@/components/EvidenciasRegistro';
+import { GaleriaEvidencias } from '@/components/GaleriaEvidencias';
+import { ObservacionesRegistro } from '@/components/ObservacionesRegistro';
 import { RegistroVisitaForm } from '@/components/RegistroVisitaForm';
 import { useAuth } from '@/hooks/useAuth';
 import { api } from '@/lib/api';
@@ -227,7 +230,24 @@ export function VisitaDetallePage() {
           </Card>
           )}
 
-          {visita.observaciones.length > 0 && (
+          {/* Mientras registra, el técnico edita observaciones y fotos (HU-09) */}
+          {registrando && (
+            <>
+              <ObservacionesRegistro
+                visitaId={visita.id}
+                observaciones={visita.observaciones}
+                onCambio={(observaciones) => setVisita((v) => v && { ...v, observaciones })}
+              />
+              <EvidenciasRegistro
+                visitaId={visita.id}
+                evidencias={visita.evidencias}
+                observaciones={visita.observaciones}
+                onCambio={(evidencias) => setVisita((v) => v && { ...v, evidencias })}
+              />
+            </>
+          )}
+
+          {!registrando && visita.observaciones.length > 0 && (
             <Card>
               <CardHeader>
                 <CardTitle className="text-base font-bold">Observaciones ({visita.observaciones.length})</CardTitle>
@@ -248,6 +268,21 @@ export function VisitaDetallePage() {
                     )}
                   </div>
                 ))}
+              </CardContent>
+            </Card>
+          )}
+
+          {!registrando && visita.evidencias.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base font-bold">Evidencias fotográficas ({visita.evidencias.length})</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <GaleriaEvidencias
+                  visitaId={visita.id}
+                  evidencias={visita.evidencias}
+                  observaciones={visita.observaciones}
+                />
               </CardContent>
             </Card>
           )}

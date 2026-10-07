@@ -158,8 +158,10 @@ export interface Compromiso {
 
 export interface Evidencia {
   id: string;
+  observacionId: string | null;
   descripcion: string | null;
   tipoMime: string;
+  tamanoBytes: number;
   fechaCaptura: string;
 }
 

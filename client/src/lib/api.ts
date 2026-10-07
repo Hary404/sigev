@@ -37,3 +37,16 @@ export async function api<T>(ruta: string, opciones: RequestInit = {}): Promise<
 
   return datos as T;
 }
+
+// Descarga un archivo protegido (por ejemplo, una foto de evidencia) enviando el token.
+// Las etiquetas <img> no pueden enviar el token, por eso se descarga aquí y se muestra con una URL local.
+export async function apiBlob(ruta: string): Promise<Blob> {
+  const token = tokenStore.obtener();
+  const respuesta = await fetch(`/api${ruta}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!respuesta.ok) {
+    throw new ApiError(respuesta.status, 'No se pudo cargar el archivo');
+  }
+  return respuesta.blob();
+}

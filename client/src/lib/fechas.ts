@@ -51,3 +51,15 @@ export function horaCorta(isoFechaHora: string): string {
     timeZone: 'America/Bogota',
   });
 }
+
+// Fecha y hora de captura de una foto: "2026-10-07T14:05:00Z" → "7 oct 2026, 9:05 a. m."
+export function fechaHoraCaptura(iso: string): string {
+  return new Date(iso).toLocaleString('es-CO', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'America/Bogota',
+  });
+}

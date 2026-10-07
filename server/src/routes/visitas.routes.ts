@@ -4,9 +4,14 @@ import { prisma } from '../lib/prisma.js';
 import { autenticar, autorizar } from '../middlewares/auth.middleware.js';
 import { HttpError } from '../middlewares/error.middleware.js';
 import { validar } from '../utils/validacion.js';
+import { exigirEnCurso, visitaPropia } from '../utils/visitas.js';
+import { registroRouter } from './registro.routes.js';
 
 export const visitasRouter = Router();
 visitasRouter.use(autenticar);
+
+// Observaciones y evidencias de cada visita (HU-09): /api/visitas/:id/observaciones, /api/visitas/:id/evidencias
+visitasRouter.use('/:id', registroRouter);
 
 const TIPOS = ['SEGUIMIENTO_OBRA', 'MANTENIMIENTO', 'VERIFICACION_TECNICA', 'CIERRE'] as const;
 const ESTADOS = ['PROGRAMADA', 'EN_CURSO', 'PENDIENTE_SINCRONIZACION', 'REGISTRADA', 'REVISADA'] as const;
@@ -217,22 +222,6 @@ const registroSchema = z.object({
   estadoGeneral: z.enum(ESTADOS_GENERALES).nullable().optional(),
   conclusion: z.string().trim().max(3000).nullable().optional(),
 });
-
-// Busca una visita del técnico que hizo la petición; otro técnico recibe 404 (RN-02).
-async function visitaPropia(id: string, tecnicoId: string) {
-  const visita = await prisma.visita.findFirst({ where: { id, tecnicoId } });
-  if (!visita) {
-    throw new HttpError(404, 'Visita no encontrada');
-  }
-  return visita;
-}
-
-// Solo se puede registrar información en una visita que está en curso.
-function exigirEnCurso(estado: string) {
-  if (estado !== 'EN_CURSO') {
-    throw new HttpError(409, 'Solo se puede registrar información en una visita en curso');
-  }
-}
 
 // POST /api/visitas/:id/iniciar → el técnico inicia la visita (HU-08, CA1)
 visitasRouter.post('/:id/iniciar', autorizar('TECNICO'), async (req, res) => {
