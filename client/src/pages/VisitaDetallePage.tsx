@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import {
   ArrowLeft,
+  CheckCheck,
   CalendarDays,
   ClipboardList,
   ExternalLink,
@@ -12,34 +13,28 @@ import {
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EstadoBadge } from '@/components/EstadoBadge';
 import { MensajeError } from '@/components/MensajeError';
+import { CompromisosLista } from '@/components/CompromisosLista';
 import { CompromisosRegistro } from '@/components/CompromisosRegistro';
 import { EvidenciasRegistro } from '@/components/EvidenciasRegistro';
 import { GaleriaEvidencias } from '@/components/GaleriaEvidencias';
+import { ObservacionesLista } from '@/components/ObservacionesLista';
 import { ObservacionesRegistro } from '@/components/ObservacionesRegistro';
 import { RegistroVisitaForm } from '@/components/RegistroVisitaForm';
 import { useAuth } from '@/hooks/useAuth';
 import { api } from '@/lib/api';
 import {
-  TONO_ESTADO_COMPROMISO,
   TONO_ESTADO_GENERAL,
   TONO_ESTADO_VISITA,
-  TONO_IMPORTANCIA,
 } from '@/lib/estados';
-import { fechaLarga, formatoFecha, hoyLocal, horaCorta } from '@/lib/fechas';
+import { fechaHoraCaptura, fechaLarga, formatoFecha, hoyLocal, horaCorta } from '@/lib/fechas';
 import {
-  NOMBRE_CATEGORIA,
-  NOMBRE_ESTADO_COMPROMISO,
   NOMBRE_ESTADO_GENERAL,
-  NOMBRE_ESTADO_OBSERVACION,
   NOMBRE_ESTADO_VISITA,
-  NOMBRE_IMPORTANCIA,
   NOMBRE_TIPO_VISITA,
-  type Compromiso,
   type VisitaDetalle,
 } from '@/types';
 
@@ -62,9 +57,6 @@ function enlaceMapa(lat: number, lon: number) {
   return `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
 }
 
-// RN-07: un compromiso no cumplido cuya fecha límite ya pasó se muestra como vencido.
-const estaVencido = (c: Compromiso) => c.estado !== 'CUMPLIDO' && c.fechaLimite.slice(0, 10) < hoyLocal();
-
 // Detalle de una visita (HU-07). Lo usan el técnico (solo las suyas) y el coordinador.
 export function VisitaDetallePage() {
   const { id } = useParams();
@@ -76,6 +68,8 @@ export function VisitaDetallePage() {
   const [error, setError] = useState<string | null>(null);
   const [iniciando, setIniciando] = useState(false);
   const [errorInicio, setErrorInicio] = useState<string | null>(null);
+  const [revisando, setRevisando] = useState(false);
+  const [errorRevision, setErrorRevision] = useState<string | null>(null);
 
   useEffect(() => {
     api<VisitaDetalle>(`/visitas/${id}`)
@@ -93,6 +87,20 @@ export function VisitaDetallePage() {
       setErrorInicio(err instanceof Error ? err.message : 'No se pudo iniciar la visita');
     } finally {
       setIniciando(false);
+    }
+  }
+
+  // El coordinador valida el registro: pasa a "Revisada" y el técnico ya no puede modificarlo (HU-15, RN-10).
+  async function marcarRevisada() {
+    if (!window.confirm('¿Marcar la visita como revisada? Quedará cerrada para el técnico.')) return;
+    setErrorRevision(null);
+    setRevisando(true);
+    try {
+      setVisita(await api<VisitaDetalle>(`/visitas/${id}/revisar`, { method: 'POST' }));
+    } catch (err) {
+      setErrorRevision(err instanceof Error ? err.message : 'No se pudo marcar como revisada');
+    } finally {
+      setRevisando(false);
     }
   }
 
@@ -122,6 +130,9 @@ export function VisitaDetallePage() {
   const registrando = esTecnico && visita.estado === 'EN_CURSO';
   // Solo se puede iniciar desde el día programado.
   const yaEsLaFecha = visita.fechaProgramada.slice(0, 10) <= hoyLocal();
+  // El coordinador hace seguimiento cuando el técnico ya entregó el registro (HU-16).
+  const esCoordinador = usuario?.rol === 'COORDINADOR';
+  const puedeGestionar = esCoordinador && (visita.estado === 'REGISTRADA' || visita.estado === 'REVISADA');
 
   return (
     <>
@@ -139,6 +150,27 @@ export function VisitaDetallePage() {
           </EstadoBadge>
         </div>
       </div>
+
+      {/* Revisión del coordinador (HU-15) */}
+      {esCoordinador && visita.estado === 'REGISTRADA' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-solar/50 bg-solar/10 p-4">
+          <div>
+            <p className="font-medium">Esta visita espera tu revisión</p>
+            <p className="text-sm text-muted-foreground">
+              Revisa el registro, las fotos y los compromisos. Al marcarla como revisada, el técnico ya no podrá
+              modificarla.
+            </p>
+          </div>
+          <Button size="lg" onClick={() => void marcarRevisada()} disabled={revisando}>
+            <CheckCheck /> {revisando ? 'Guardando…' : 'Marcar como revisada'}
+          </Button>
+          {errorRevision && (
+            <div className="w-full">
+              <MensajeError>{errorRevision}</MensajeError>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Columna principal */}
@@ -256,28 +288,13 @@ export function VisitaDetallePage() {
           )}
 
           {!registrando && visita.observaciones.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base font-bold">Observaciones ({visita.observaciones.length})</CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-3">
-                {visita.observaciones.map((o) => (
-                  <div key={o.id} className="rounded-lg border p-3">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <p className="font-medium">{o.descripcion}</p>
-                      <span className="text-xs text-muted-foreground">{NOMBRE_ESTADO_OBSERVACION[o.estado]}</span>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      <Badge variant="outline">{NOMBRE_CATEGORIA[o.categoria]}</Badge>
-                      <EstadoBadge tono={TONO_IMPORTANCIA[o.importancia]}>{NOMBRE_IMPORTANCIA[o.importancia]}</EstadoBadge>
-                    </div>
-                    {o.recomendacion && (
-                      <p className="mt-2 text-sm text-muted-foreground">Recomendación: {o.recomendacion}</p>
-                    )}
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
+            <ObservacionesLista
+              visitaId={visita.id}
+              observaciones={visita.observaciones}
+              compromisos={visita.compromisos}
+              puedeGestionar={puedeGestionar}
+              onCambio={(observaciones) => setVisita((v) => v && { ...v, observaciones })}
+            />
           )}
 
           {!registrando && visita.evidencias.length > 0 && (
@@ -296,28 +313,13 @@ export function VisitaDetallePage() {
           )}
 
           {!registrando && visita.compromisos.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base font-bold">Compromisos ({visita.compromisos.length})</CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-3">
-                {visita.compromisos.map((c) => (
-                  <div key={c.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border p-3">
-                    <div className="min-w-0">
-                      <p className="font-medium">{c.accion}</p>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {c.responsable} · vence el {formatoFecha(c.fechaLimite)}
-                      </p>
-                    </div>
-                    {estaVencido(c) ? (
-                      <EstadoBadge tono="rojo">Vencido</EstadoBadge>
-                    ) : (
-                      <EstadoBadge tono={TONO_ESTADO_COMPROMISO[c.estado]}>{NOMBRE_ESTADO_COMPROMISO[c.estado]}</EstadoBadge>
-                    )}
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
+            <CompromisosLista
+              visitaId={visita.id}
+              compromisos={visita.compromisos}
+              observaciones={visita.observaciones}
+              puedeGestionar={puedeGestionar}
+              onCambio={(compromisos) => setVisita((v) => v && { ...v, compromisos })}
+            />
           )}
         </div>
 
@@ -361,6 +363,11 @@ export function VisitaDetallePage() {
               <Dato icono={UserRound} etiqueta="Coordinador que programó">
                 {visita.coordinador.nombre}
               </Dato>
+              {visita.revisadaEn && (
+                <Dato icono={CheckCheck} etiqueta="Revisada">
+                  {fechaHoraCaptura(visita.revisadaEn)}
+                </Dato>
+              )}
             </CardContent>
           </Card>
         </div>

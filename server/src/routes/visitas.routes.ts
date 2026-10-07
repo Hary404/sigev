@@ -6,12 +6,15 @@ import { HttpError } from '../middlewares/error.middleware.js';
 import { validar } from '../utils/validacion.js';
 import { exigirEnCurso, visitaPropia } from '../utils/visitas.js';
 import { registroRouter } from './registro.routes.js';
+import { conSeguimientos, seguimientoRouter } from './seguimiento.routes.js';
 
 export const visitasRouter = Router();
 visitasRouter.use(autenticar);
 
 // Observaciones y evidencias de cada visita (HU-09): /api/visitas/:id/observaciones, /api/visitas/:id/evidencias
 visitasRouter.use('/:id', registroRouter);
+// Seguimiento del coordinador a observaciones y compromisos (HU-16)
+visitasRouter.use('/:id', seguimientoRouter);
 
 const TIPOS = ['SEGUIMIENTO_OBRA', 'MANTENIMIENTO', 'VERIFICACION_TECNICA', 'CIERRE'] as const;
 const ESTADOS = ['PROGRAMADA', 'EN_CURSO', 'PENDIENTE_SINCRONIZACION', 'REGISTRADA', 'REVISADA'] as const;
@@ -80,7 +83,7 @@ const detalle = {
   proyecto: { select: { ...resumen.proyecto.select, latitud: true, longitud: true } },
   coordinador: { select: { id: true, nombre: true } },
   observaciones: { orderBy: { creadoEn: 'asc' } },
-  compromisos: { orderBy: { fechaLimite: 'asc' } },
+  compromisos: { orderBy: { fechaLimite: 'asc' }, include: conSeguimientos },
   evidencias: { orderBy: { fechaCaptura: 'asc' } },
 } as const;
 
@@ -274,6 +277,27 @@ visitasRouter.post('/:id/finalizar', autorizar('TECNICO'), async (req, res) => {
   const visita = await prisma.visita.update({
     where: { id },
     data: { ...datos, estado: 'REGISTRADA', horaFin: new Date() },
+    include: detalle,
+  });
+  res.json(visita);
+});
+
+// ---------- Revisión del coordinador (HU-15) ----------
+
+// POST /api/visitas/:id/revisar → el coordinador valida el registro; desde aquí el técnico ya no puede modificarlo (RN-10)
+visitasRouter.post('/:id/revisar', autorizar('COORDINADOR'), async (req, res) => {
+  const id = validar(z.uuid(), req.params.id);
+  const actual = await prisma.visita.findUnique({ where: { id } });
+  if (!actual) {
+    throw new HttpError(404, 'Visita no encontrada');
+  }
+  if (actual.estado !== 'REGISTRADA') {
+    throw new HttpError(409, 'Solo se pueden revisar visitas en estado registrada');
+  }
+
+  const visita = await prisma.visita.update({
+    where: { id },
+    data: { estado: 'REVISADA', revisadaEn: new Date() },
     include: detalle,
   });
   res.json(visita);

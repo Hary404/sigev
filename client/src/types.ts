@@ -147,6 +147,16 @@ export interface Observacion {
   estado: EstadoObservacion;
 }
 
+// Nota de seguimiento del coordinador sobre un compromiso (HU-16).
+export interface Seguimiento {
+  id: string;
+  estadoAnterior: EstadoCompromiso;
+  estadoNuevo: EstadoCompromiso;
+  nota: string;
+  fecha: string;
+  usuario: { nombre: string };
+}
+
 export interface Compromiso {
   id: string;
   observacionId: string | null;
@@ -154,6 +164,7 @@ export interface Compromiso {
   responsable: string;
   fechaLimite: string;
   estado: EstadoCompromiso;
+  seguimientos?: Seguimiento[]; // llega en el detalle de la visita
 }
 
 export interface Evidencia {

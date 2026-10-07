@@ -1,4 +1,5 @@
-import type { EstadoCompromiso, EstadoGeneral, EstadoProyecto, EstadoVisita, Importancia } from '@/types';
+import { hoyLocal } from '@/lib/fechas';
+import type { Compromiso, EstadoCompromiso, EstadoGeneral, EstadoProyecto, EstadoVisita, Importancia } from '@/types';
 
 // Familias de color para las pastillas de estado (ver components/EstadoBadge.tsx).
 export type Tono = 'azul' | 'ambar' | 'violeta' | 'teal' | 'verde' | 'gris' | 'rojo';
@@ -36,3 +37,7 @@ export const TONO_ESTADO_COMPROMISO: Record<EstadoCompromiso, Tono> = {
   EN_PROGRESO: 'ambar',
   CUMPLIDO: 'verde',
 };
+
+// RN-07: un compromiso no cumplido cuya fecha límite ya pasó se considera vencido.
+// No se guarda en la base de datos: se calcula cada vez que se consulta.
+export const estaVencido = (c: Compromiso) => c.estado !== 'CUMPLIDO' && c.fechaLimite.slice(0, 10) < hoyLocal();
