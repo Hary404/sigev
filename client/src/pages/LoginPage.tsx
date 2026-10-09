@@ -4,6 +4,7 @@ import { Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { IndicadorConexion } from '@/components/IndicadorConexion';
 import { Campo } from '@/components/Campo';
 import { MensajeError } from '@/components/MensajeError';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -26,7 +27,7 @@ function Marca({ claro = false }: { claro?: boolean }) {
 }
 
 export function LoginPage() {
-  const { usuario, iniciarSesion } = useAuth();
+  const { usuario, iniciarSesion, avisoSesion } = useAuth();
   const navigate = useNavigate();
   const [correo, setCorreo] = useState('');
   const [password, setPassword] = useState('');
@@ -56,8 +57,8 @@ export function LoginPage() {
       {/* Panel de presentación (solo en pantallas grandes) */}
       <aside className="relative hidden overflow-hidden bg-sidebar p-10 text-sidebar-foreground lg:flex lg:flex-col lg:justify-between">
         {/* Motivo decorativo: un "sol" con anillos */}
-        <div aria-hidden="true" className="pointer-events-none absolute -right-48 -bottom-48 size-[560px] rounded-full border border-solar/15" />
-        <div aria-hidden="true" className="pointer-events-none absolute -right-28 -bottom-28 size-[400px] rounded-full border border-solar/25" />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-48 -bottom-48 size-140 rounded-full border border-solar/15" />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-28 -bottom-28 size-100 rounded-full border border-solar/25" />
         <div aria-hidden="true" className="pointer-events-none absolute right-16 bottom-16 size-28 rounded-full bg-solar/90" />
 
         <Marca claro />
@@ -77,6 +78,7 @@ export function LoginPage() {
       {/* Formulario */}
       <main className="relative flex flex-col items-center justify-center gap-8 p-6">
         <div className="absolute top-4 right-4">
+          <IndicadorConexion />
           <ThemeToggle />
         </div>
 
@@ -89,6 +91,13 @@ export function LoginPage() {
             <CardTitle className="text-xl font-bold">Iniciar sesión</CardTitle>
             <CardDescription>Ingresa con tu correo y contraseña.</CardDescription>
           </CardHeader>
+          {avisoSesion && (
+            <CardContent>
+              <p role="status" className="rounded-lg border border-solar/50 bg-solar/10 p-3 text-sm">
+                {avisoSesion}
+              </p>
+            </CardContent>
+          )}
           <CardContent>
             <form
               onSubmit={(e) => {

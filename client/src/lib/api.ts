@@ -7,9 +7,9 @@ export const tokenStore = {
   borrar: () => localStorage.removeItem(CLAVE_TOKEN),
 };
 
+const MENSAJE_SIN_CONEXION = 'No hay conexión con el servidor. Revisa tu conexión a internet.';
 export class ApiError extends Error {
   status: number;
-
   constructor(status: number, message: string) {
     super(message);
     this.status = status;
@@ -28,7 +28,13 @@ export async function api<T>(ruta: string, opciones: RequestInit = {}): Promise<
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const respuesta = await fetch(`/api${ruta}`, { ...opciones, headers });
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(`/api${ruta}`, { ...opciones, headers });
+  } catch {
+    // fetch solo falla así cuando no hay red o el servidor no responde (código 0 = sin conexión)
+    throw new ApiError(0, MENSAJE_SIN_CONEXION);
+  }
   const datos = await respuesta.json().catch(() => null);
 
   if (!respuesta.ok) {
@@ -49,4 +55,9 @@ export async function apiBlob(ruta: string): Promise<Blob> {
     throw new ApiError(respuesta.status, 'No se pudo cargar el archivo');
   }
   return respuesta.blob();
+}
+
+// true si el error se debe a falta de conexión (y no a una respuesta de error del servidor).
+export function esErrorDeConexion(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 0;
 }
