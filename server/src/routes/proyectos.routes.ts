@@ -92,6 +92,7 @@ proyectosRouter.get('/:id', async (req, res) => {
           fechaProgramada: true,
           estado: true,
           tecnico: { select: { id: true, nombre: true } },
+          _count: { select: { observaciones: true, compromisos: true } },
         },
       },
     },

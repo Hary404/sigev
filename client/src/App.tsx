@@ -10,6 +10,7 @@ import { ProyectosPage } from './pages/ProyectosPage';
 import { VisitasPage } from './pages/VisitasPage';
 import { MisVisitasPage } from './pages/MisVisitasPage';
 import { VisitaDetallePage } from './pages/VisitaDetallePage';
+import { ProyectoDetallePage } from './pages/ProyectoDetallePage';
 
 // Envía a cada usuario a la página inicial de su rol.
 function RedireccionInicio() {
@@ -41,6 +42,7 @@ export default function App() {
 
           <Route element={<RutaProtegida roles={['COORDINADOR', 'ADMINISTRADOR']} />}>
             <Route path="proyectos" element={<ProyectosPage />} />
+            <Route path="proyectos/:id" element={<ProyectoDetallePage />} />
           </Route>
 
           {/* Detalle de una visita: el técnico ve solo las suyas (lo controla la API) */}

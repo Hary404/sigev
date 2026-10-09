@@ -40,6 +40,7 @@ const filtroSchema = z.object({
   tecnicoId: z.uuid().optional(),
   desde: z.iso.date().optional(),
   hasta: z.iso.date().optional(),
+  departamento: z.string().trim().min(1).optional(),
 });
 
 // Fecha de hoy en Colombia, en formato AAAA-MM-DD (el servidor podría estar en otra zona horaria).
@@ -96,6 +97,7 @@ visitasRouter.get('/', async (req, res) => {
     where: {
       ...(f.estado ? { estado: f.estado } : {}),
       ...(f.proyectoId ? { proyectoId: f.proyectoId } : {}),
+      ...(f.departamento ? { proyecto: { departamento: f.departamento } } : {}), // Filtro por territorio: departamento del proyecto
       // El técnico solo ve sus visitas (RN-02); el coordinador puede filtrar por técnico.
       ...(esTecnico ? { tecnicoId: req.usuario!.id } : f.tecnicoId ? { tecnicoId: f.tecnicoId } : {}),
       ...(f.desde || f.hasta

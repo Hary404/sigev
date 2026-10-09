@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { MapPin, Pencil, Plus, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -91,7 +92,7 @@ export function ProyectosPage() {
       {error && <MensajeError>{error}</MensajeError>}
 
       <Card className="gap-0 py-0">
-        <Table className="min-w-[720px]">
+        <Table className="min-w-180">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>Código</TableHead>
@@ -115,7 +116,11 @@ export function ProyectosPage() {
             )}
             {proyectos.map((p) => (
               <TableRow key={p.id}>
-                <TableCell className="font-semibold">{p.codigo}</TableCell>
+                  <TableCell className="font-semibold">
+                  <Link to={`/proyectos/${p.id}`} className="text-primary underline-offset-4 hover:underline">
+                    {p.codigo}
+                  </Link>
+                </TableCell>
                 <TableCell className="whitespace-normal">{p.nombre}</TableCell>
                 <TableCell>
                   <span className="inline-flex items-center gap-1.5 text-muted-foreground">

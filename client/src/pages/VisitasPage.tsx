@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { CalendarClock, Plus } from 'lucide-react';
+import { CalendarClock, FilterX, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Campo } from '@/components/Campo';
 import { EstadoBadge } from '@/components/EstadoBadge';
 import { FilaMensaje } from '@/components/FilaMensaje';
 import { MensajeError } from '@/components/MensajeError';
@@ -17,6 +19,7 @@ import {
   NOMBRE_ESTADO_VISITA,
   NOMBRE_TIPO_VISITA,
   type EstadoVisita,
+  type Proyecto,
   type TecnicoOpcion,
   type VisitaResumen,
 } from '@/types';
@@ -32,6 +35,11 @@ export function VisitasPage() {
   const [tecnicos, setTecnicos] = useState<TecnicoOpcion[]>([]);
   const [filtroEstado, setFiltroEstado] = useState<EstadoVisita | ''>('');
   const [filtroTecnico, setFiltroTecnico] = useState('');
+  // Filtros de la HU-17: territorio (departamento) y rango de fechas
+  const [departamentos, setDepartamentos] = useState<string[]>([]);
+  const [filtroDepartamento, setFiltroDepartamento] = useState('');
+  const [filtroDesde, setFiltroDesde] = useState('');
+  const [filtroHasta, setFiltroHasta] = useState('');
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // null: sin formulario · 'nueva': programar · VisitaResumen: reprogramar esa visita
@@ -40,6 +48,10 @@ export function VisitasPage() {
   // Técnicos para el filtro (se cargan una sola vez).
   useEffect(() => {
     api<TecnicoOpcion[]>('/visitas/tecnicos').then(setTecnicos).catch(() => setTecnicos([]));
+    // Departamentos que tienen proyectos, sin repetir y en orden alfabético.
+    api<Proyecto[]>('/proyectos')
+      .then((lista) => setDepartamentos([...new Set(lista.map((p) => p.departamento))].sort()))
+      .catch(() => setDepartamentos([]));
   }, []);
 
   // Visitas según los filtros elegidos.
@@ -47,6 +59,9 @@ export function VisitasPage() {
     const params = new URLSearchParams();
     if (filtroEstado) params.set('estado', filtroEstado);
     if (filtroTecnico) params.set('tecnicoId', filtroTecnico);
+    if (filtroDepartamento) params.set('departamento', filtroDepartamento);
+    if (filtroDesde) params.set('desde', filtroDesde);
+    if (filtroHasta) params.set('hasta', filtroHasta);
 
     api<VisitaResumen[]>(`/visitas?${params.toString()}`)
       .then((lista) => {
@@ -55,7 +70,17 @@ export function VisitasPage() {
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'No se pudieron cargar las visitas'))
       .finally(() => setCargando(false));
-  }, [filtroEstado, filtroTecnico]);
+  }, [filtroEstado, filtroTecnico, filtroDepartamento, filtroDesde, filtroHasta]);
+
+  const hayFiltros = Boolean(filtroEstado || filtroTecnico || filtroDepartamento || filtroDesde || filtroHasta);
+
+  function limpiarFiltros() {
+    setFiltroEstado('');
+    setFiltroTecnico('');
+    setFiltroDepartamento('');
+    setFiltroDesde('');
+    setFiltroHasta('');
+  }
 
   function guardada(v: VisitaResumen) {
     setVisitas((lista) => ordenar(lista.some((x) => x.id === v.id) ? lista.map((x) => (x.id === v.id ? v : x)) : [...lista, v]));
@@ -85,39 +110,59 @@ export function VisitasPage() {
         />
       )}
 
-      <div className="flex flex-wrap gap-3">
-        <SelectNativo
-          aria-label="Filtrar por estado"
-          className="w-full sm:w-56"
-          value={filtroEstado}
-          onChange={(e) => setFiltroEstado(e.target.value as EstadoVisita | '')}
-        >
-          <option value="">Todos los estados</option>
-          {ESTADOS.map((e) => (
-            <option key={e} value={e}>
-              {NOMBRE_ESTADO_VISITA[e]}
-            </option>
-          ))}
-        </SelectNativo>
-        <SelectNativo
-          aria-label="Filtrar por técnico"
-          className="w-full sm:w-56"
-          value={filtroTecnico}
-          onChange={(e) => setFiltroTecnico(e.target.value)}
-        >
-          <option value="">Todos los técnicos</option>
-          {tecnicos.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.nombre}
-            </option>
-          ))}
-        </SelectNativo>
+      {/* Filtros: estado, técnico, territorio y rango de fechas (HU-17, CA2) */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <Campo etiqueta="Estado">
+          <SelectNativo value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value as EstadoVisita | '')}>
+            <option value="">Todos</option>
+            {ESTADOS.map((e) => (
+              <option key={e} value={e}>
+                {NOMBRE_ESTADO_VISITA[e]}
+              </option>
+            ))}
+          </SelectNativo>
+        </Campo>
+        <Campo etiqueta="Técnico">
+          <SelectNativo value={filtroTecnico} onChange={(e) => setFiltroTecnico(e.target.value)}>
+            <option value="">Todos</option>
+            {tecnicos.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.nombre}
+              </option>
+            ))}
+          </SelectNativo>
+        </Campo>
+        <Campo etiqueta="Departamento">
+          <SelectNativo value={filtroDepartamento} onChange={(e) => setFiltroDepartamento(e.target.value)}>
+            <option value="">Todos</option>
+            {departamentos.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </SelectNativo>
+        </Campo>
+        <Campo etiqueta="Desde">
+          <Input type="date" value={filtroDesde} max={filtroHasta || undefined} onChange={(e) => setFiltroDesde(e.target.value)} />
+        </Campo>
+        <Campo etiqueta="Hasta">
+          <Input type="date" value={filtroHasta} min={filtroDesde || undefined} onChange={(e) => setFiltroHasta(e.target.value)} />
+        </Campo>
+      </div>
+
+      <div className="-mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+        <span>{cargando ? 'Buscando…' : `${visitas.length} visita(s) encontrada(s)`}</span>
+        {hayFiltros && (
+          <Button variant="ghost" size="sm" onClick={limpiarFiltros}>
+            <FilterX /> Limpiar filtros
+          </Button>
+        )}
       </div>
 
       {error && <MensajeError>{error}</MensajeError>}
 
       <Card className="gap-0 py-0">
-        <Table className="min-w-[820px]">
+        <Table className="min-w-205">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>Código</TableHead>

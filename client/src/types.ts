@@ -193,3 +193,17 @@ export interface VisitaDetalle extends Omit<VisitaResumen, 'proyecto'> {
   compromisos: Compromiso[];
   evidencias: Evidencia[];
 }
+
+
+// Historial de un proyecto
+export interface ProyectoDetalle extends Proyecto {
+  visitas: {
+    id: string;
+    codigo: string;
+    tipo: TipoVisita;
+    fechaProgramada: string;
+    estado: EstadoVisita;
+    tecnico: { id: string; nombre: string };
+    _count: { observaciones: number; compromisos: number };
+  }[];
+}
