@@ -4,13 +4,13 @@ import { RUTA_INICIO } from './types';
 import { RutaProtegida } from './components/RutaProtegida';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
-import { PanelProvisional } from './pages/PanelProvisional';
 import { UsuariosPage } from './pages/UsuariosPage';
 import { ProyectosPage } from './pages/ProyectosPage';
 import { VisitasPage } from './pages/VisitasPage';
 import { MisVisitasPage } from './pages/MisVisitasPage';
 import { VisitaDetallePage } from './pages/VisitaDetallePage';
 import { ProyectoDetallePage } from './pages/ProyectoDetallePage';
+import { PanelCoordinadorPage } from './pages/PanelCoordinadorPage';
 
 // Envía a cada usuario a la página inicial de su rol.
 function RedireccionInicio() {
@@ -33,10 +33,7 @@ export default function App() {
           </Route>
 
           <Route element={<RutaProtegida roles={['COORDINADOR']} />}>
-            <Route
-              path="coordinador"
-              element={<PanelProvisional titulo="Panel de resumen" descripcion="Programación y seguimiento de visitas." />}
-            />
+            <Route path="coordinador" element={<PanelCoordinadorPage />} />
             <Route path="visitas" element={<VisitasPage />} />
           </Route>
 

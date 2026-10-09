@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { CalendarClock, FilterX, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -33,7 +33,11 @@ const ordenar = (lista: VisitaResumen[]) =>
 export function VisitasPage() {
   const [visitas, setVisitas] = useState<VisitaResumen[]>([]);
   const [tecnicos, setTecnicos] = useState<TecnicoOpcion[]>([]);
-  const [filtroEstado, setFiltroEstado] = useState<EstadoVisita | ''>('');
+  const [parametros] = useSearchParams();
+  const [filtroEstado, setFiltroEstado] = useState<EstadoVisita | ''>(() => {
+    const estado = parametros.get('estado') as EstadoVisita | null;
+    return estado && estado in NOMBRE_ESTADO_VISITA ? estado : '';
+  });
   const [filtroTecnico, setFiltroTecnico] = useState('');
   // Filtros de la HU-17: territorio (departamento) y rango de fechas
   const [departamentos, setDepartamentos] = useState<string[]>([]);

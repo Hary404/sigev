@@ -207,3 +207,27 @@ export interface ProyectoDetalle extends Proyecto {
     _count: { observaciones: number; compromisos: number };
   }[];
 }
+
+// Panel de resumen del coordinador
+
+// Visita en las listas cortas del panel
+export interface VisitaPanel {
+  id: string;
+  codigo: string;
+  tipo: TipoVisita;
+  estado: EstadoVisita;
+  fechaProgramada: string;
+  proyecto: { codigo: string; nombre: string; municipio: string };
+  tecnico: { nombre: string };
+}
+
+// Lo que devuelve GET /api/resumen
+export interface Resumen {
+  visitasPorEstado: Partial<Record<EstadoVisita, number>>;
+  observacionesAbiertas: number;
+  compromisosPendientes: number;
+  compromisosVencidos: number;
+  porRevisar: VisitaPanel[];
+  proximas: VisitaPanel[];
+  compromisosProximos: (Compromiso & { visita: { id: string; codigo: string; proyecto: { codigo: string } } })[];
+}

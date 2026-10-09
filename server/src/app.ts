@@ -8,6 +8,7 @@ import { usuariosRouter } from './routes/usuarios.routes.js';
 import { errorHandler, notFound } from './middlewares/error.middleware.js';
 import { proyectosRouter } from './routes/proyectos.routes.js';
 import { visitasRouter } from './routes/visitas.routes.js';
+import { resumenRouter } from './routes/resumen.routes.js';
 
 export const app = express();
 
@@ -21,7 +22,8 @@ app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/usuarios', usuariosRouter);
 app.use('/api/proyectos', proyectosRouter);
-app.use('/api/visitas', visitasRouter); 
+app.use('/api/visitas', visitasRouter);
+app.use('/api/resumen', resumenRouter);
 
 // Manejo de rutas inexistentes y errores (siempre al final)
 app.use(notFound);

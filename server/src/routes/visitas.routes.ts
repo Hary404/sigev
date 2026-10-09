@@ -44,7 +44,7 @@ const filtroSchema = z.object({
 });
 
 // Fecha de hoy en Colombia, en formato AAAA-MM-DD (el servidor podría estar en otra zona horaria).
-function hoyColombia(): string {
+export function hoyColombia(): string {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
 }
 
