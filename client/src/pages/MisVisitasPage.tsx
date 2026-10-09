@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import { CalendarCheck, CalendarClock, ClipboardPen, type LucideIcon } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
+import { AvisoDatosLocales } from '@/components/AvisoDatosLocales';
 import { MensajeError } from '@/components/MensajeError';
 import { PageHeader } from '@/components/PageHeader';
 import { TarjetaVisita } from '@/components/TarjetaVisita';
 import { useAuth } from '@/hooks/useAuth';
+import { guardarEnCache } from '@/lib/almacen';
 import { api } from '@/lib/api';
+import { obtenerConRespaldo } from '@/lib/conRespaldo';
 import { hoyLocal } from '@/lib/fechas';
 import type { VisitaResumen } from '@/types';
 
@@ -47,20 +50,39 @@ function Seccion({ titulo, visitas, vacio }: { titulo: string; visitas: VisitaRe
   );
 }
 
-// Pantalla de inicio del técnico de campo (HU-07).
+// Descarga en segundo plano el detalle de cada visita para tenerlo sin conexión.
+// Se piden una por una para no saturar una conexión débil.
+async function descargarDetalles(visitas: VisitaResumen[]) {
+  for (const v of visitas) {
+    try {
+      await guardarEnCache(`visita:${v.id}`, await api(`/visitas/${v.id}`));
+    } catch {
+      return; // se perdió la conexión: se intentará de nuevo la próxima vez
+    }
+  }
+}
+
+// Pantalla de inicio del técnico de campo.
 export function MisVisitasPage() {
   const { usuario } = useAuth();
   const [visitas, setVisitas] = useState<VisitaResumen[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [guardadoEn, setGuardadoEn] = useState<string | null>(null);
 
-  // La API ya devuelve solo las visitas del técnico que inició sesión (RN-02), ordenadas por fecha.
+  // La API devuelve solo las visitas del técnico (RN-02). Con conexión se guarda una copia;
+  // sin conexión se usa la copia.
+  const usuarioId = usuario?.id;
   useEffect(() => {
-    api<VisitaResumen[]>('/visitas')
-      .then(setVisitas)
+    obtenerConRespaldo<VisitaResumen[]>('/visitas', `misVisitas:${usuarioId}`)
+      .then((resultado) => {
+        setVisitas(resultado.datos);
+        setGuardadoEn(resultado.guardadoEn);
+        if (resultado.guardadoEn === null) void descargarDetalles(resultado.datos);
+      })
       .catch((err) => setError(err instanceof Error ? err.message : 'No se pudieron cargar tus visitas'))
       .finally(() => setCargando(false));
-  }, []);
+  }, [usuarioId]);
 
   const hoy = hoyLocal();
   const fecha = (v: VisitaResumen) => v.fechaProgramada.slice(0, 10);
@@ -81,6 +103,7 @@ export function MisVisitasPage() {
         <Indicador etiqueta="Por terminar" valor={porTerminar.length} icono={ClipboardPen} />
       </div>
 
+      {guardadoEn && <AvisoDatosLocales guardadoEn={guardadoEn} />}
       {error && <MensajeError>{error}</MensajeError>}
 
       {cargando ? (

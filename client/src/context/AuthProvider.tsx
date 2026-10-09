@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AuthContext } from './auth-context';
 import { api, esErrorDeConexion, tokenStore } from '../lib/api';
+import { vaciarCache } from '../lib/almacen';
 import { tokenVigente, usuarioGuardado } from '../lib/sesion';
 import type { Usuario } from '../types';
 
@@ -53,6 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   function cerrarSesion() {
     tokenStore.borrar();
     usuarioGuardado.borrar();
+    void vaciarCache();
     setUsuario(null);
   }
 

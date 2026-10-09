@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { AvisoDatosLocales } from '@/components/AvisoDatosLocales';
 import { EstadoBadge } from '@/components/EstadoBadge';
 import { MensajeError } from '@/components/MensajeError';
 import { CompromisosLista } from '@/components/CompromisosLista';
@@ -26,6 +27,7 @@ import { ObservacionesRegistro } from '@/components/ObservacionesRegistro';
 import { RegistroVisitaForm } from '@/components/RegistroVisitaForm';
 import { useAuth } from '@/hooks/useAuth';
 import { api } from '@/lib/api';
+import { obtenerConRespaldo } from '@/lib/conRespaldo';
 import {
   TONO_ESTADO_GENERAL,
   TONO_ESTADO_VISITA,
@@ -70,10 +72,15 @@ export function VisitaDetallePage() {
   const [errorInicio, setErrorInicio] = useState<string | null>(null);
   const [revisando, setRevisando] = useState(false);
   const [errorRevision, setErrorRevision] = useState<string | null>(null);
+  const [guardadoEn, setGuardadoEn] = useState<string | null>(null);
 
+  // Con conexión se trae del servidor (y se guarda); sin conexión, de la copia del dispositivo (HU-12, CA2).
   useEffect(() => {
-    api<VisitaDetalle>(`/visitas/${id}`)
-      .then(setVisita)
+    obtenerConRespaldo<VisitaDetalle>(`/visitas/${id}`, `visita:${id}`)
+      .then((resultado) => {
+        setVisita(resultado.datos);
+        setGuardadoEn(resultado.guardadoEn);
+      })
       .catch((err) => setError(err instanceof Error ? err.message : 'No se pudo cargar la visita'));
   }, [id]);
 
@@ -136,6 +143,7 @@ export function VisitaDetallePage() {
 
   return (
     <>
+      {guardadoEn && <AvisoDatosLocales guardadoEn={guardadoEn} />}
       <div className="grid gap-2">
         {volver}
         <div className="flex flex-wrap items-start justify-between gap-3">
