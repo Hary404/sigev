@@ -185,7 +185,7 @@ export function PanelCoordinadorPage() {
                   <Link
                     key={e}
                     to={`/visitas?estado=${e}`}
-                    className="grid grid-cols-[minmax(0,10rem)_1fr_2rem] items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted"
+                    className="grid grid-cols-[minmax(0,13rem)_1fr_2rem] items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted"
                   >
                     <EstadoBadge tono={TONO_ESTADO_VISITA[e]} className="w-fit">
                       {NOMBRE_ESTADO_VISITA[e]}
