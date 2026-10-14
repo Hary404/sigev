@@ -3,8 +3,9 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { autenticar, autorizar } from '../middlewares/auth.middleware.js';
 import { HttpError } from '../middlewares/error.middleware.js';
+import { idempotente } from '../middlewares/idempotencia.middleware.js';
 import { validar } from '../utils/validacion.js';
-import { exigirEnCurso, visitaPropia } from '../utils/visitas.js';
+import { exigirEnCurso, horaDelDispositivo, visitaPropia } from '../utils/visitas.js';
 import { registroRouter } from './registro.routes.js';
 import { conSeguimientos, seguimientoRouter } from './seguimiento.routes.js';
 
@@ -228,9 +229,14 @@ const registroSchema = z.object({
   conclusion: z.string().trim().max(3000).nullable().optional(),
 });
 
+// Al finalizar puede llegar la hora real de cierre, registrada en el dispositivo sin conexión.
+const finalizarSchema = registroSchema.extend({ horaFin: z.iso.datetime().optional() });
+
 // POST /api/visitas/:id/iniciar → el técnico inicia la visita (HU-08, CA1)
-visitasRouter.post('/:id/iniciar', autorizar('TECNICO'), async (req, res) => {
+visitasRouter.post('/:id/iniciar', autorizar('TECNICO'), idempotente('Visita', 'ACTUALIZAR'), async (req, res) => {
   const id = validar(z.uuid(), req.params.id);
+  // La hora de inicio puede venir del dispositivo (si se inició sin conexión).
+  const { horaInicio } = validar(z.object({ horaInicio: z.iso.datetime().optional() }), req.body ?? {});
   const actual = await visitaPropia(id, req.usuario!.id);
 
   if (actual.estado !== 'PROGRAMADA') {
@@ -243,14 +249,14 @@ visitasRouter.post('/:id/iniciar', autorizar('TECNICO'), async (req, res) => {
 
   const visita = await prisma.visita.update({
     where: { id },
-    data: { estado: 'EN_CURSO', horaInicio: new Date() },
+    data: { estado: 'EN_CURSO', horaInicio: horaDelDispositivo(horaInicio) },
     include: detalle,
   });
   res.json(visita);
 });
 
 // PATCH /api/visitas/:id/registro → guardar borrador del registro en campo (HU-08)
-visitasRouter.patch('/:id/registro', autorizar('TECNICO'), async (req, res) => {
+visitasRouter.patch('/:id/registro', autorizar('TECNICO'), idempotente('Visita', 'ACTUALIZAR'), async (req, res) => {
   const id = validar(z.uuid(), req.params.id);
   const datos = validar(registroSchema, req.body);
   const actual = await visitaPropia(id, req.usuario!.id);
@@ -261,9 +267,9 @@ visitasRouter.patch('/:id/registro', autorizar('TECNICO'), async (req, res) => {
 });
 
 // POST /api/visitas/:id/finalizar → guarda los últimos datos y cierra el registro (HU-08, CA3)
-visitasRouter.post('/:id/finalizar', autorizar('TECNICO'), async (req, res) => {
+visitasRouter.post('/:id/finalizar', autorizar('TECNICO'), idempotente('Visita', 'ACTUALIZAR'), async (req, res) => {
   const id = validar(z.uuid(), req.params.id);
-  const datos = validar(registroSchema, req.body ?? {});
+  const { horaFin, ...datos } = validar(finalizarSchema, req.body ?? {});
   const actual = await visitaPropia(id, req.usuario!.id);
   exigirEnCurso(actual.estado);
 
@@ -278,7 +284,7 @@ visitasRouter.post('/:id/finalizar', autorizar('TECNICO'), async (req, res) => {
 
   const visita = await prisma.visita.update({
     where: { id },
-    data: { ...datos, estado: 'REGISTRADA', horaFin: new Date() },
+    data: { ...datos, estado: 'REGISTRADA', horaFin: horaDelDispositivo(horaFin) },
     include: detalle,
   });
   res.json(visita);

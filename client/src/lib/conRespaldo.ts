@@ -1,5 +1,6 @@
 import { ApiError, api, esErrorDeConexion } from '@/lib/api';
 import { guardarEnCache, leerDeCache } from '@/lib/almacen';
+import { hayPendientes, sincronizar } from '@/lib/cola';
 
 export interface ConRespaldo<T> {
   datos: T;
@@ -11,6 +12,8 @@ export interface ConRespaldo<T> {
 // con conexión trae los datos y guarda una copia; sin conexión devuelve la última copia guardada.
 export async function obtenerConRespaldo<T>(ruta: string, clave: string): Promise<ConRespaldo<T>> {
   try {
+    // Primero se envía lo que esté en cola, para que lo que llegue del servidor ya lo incluya.
+    if (navigator.onLine && (await hayPendientes())) await sincronizar();
     const datos = await api<T>(ruta);
     await guardarEnCache(clave, datos);
     return { datos, guardadoEn: null };

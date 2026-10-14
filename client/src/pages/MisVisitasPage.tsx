@@ -6,6 +6,7 @@ import { MensajeError } from '@/components/MensajeError';
 import { PageHeader } from '@/components/PageHeader';
 import { TarjetaVisita } from '@/components/TarjetaVisita';
 import { useAuth } from '@/hooks/useAuth';
+import { useCola } from '@/hooks/useCola';
 import { guardarEnCache } from '@/lib/almacen';
 import { api } from '@/lib/api';
 import { obtenerConRespaldo } from '@/lib/conRespaldo';
@@ -73,6 +74,7 @@ export function MisVisitasPage() {
   // La API devuelve solo las visitas del técnico (RN-02). Con conexión se guarda una copia;
   // sin conexión se usa la copia.
   const usuarioId = usuario?.id;
+  const { ultimaSincronizacion } = useCola(); // recarga al terminar de sincronizar
   useEffect(() => {
     obtenerConRespaldo<VisitaResumen[]>('/visitas', `misVisitas:${usuarioId}`)
       .then((resultado) => {
@@ -82,7 +84,7 @@ export function MisVisitasPage() {
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'No se pudieron cargar tus visitas'))
       .finally(() => setCargando(false));
-  }, [usuarioId]);
+  }, [usuarioId, ultimaSincronizacion]);
 
   const hoy = hoyLocal();
   const fecha = (v: VisitaResumen) => v.fechaProgramada.slice(0, 10);

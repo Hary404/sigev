@@ -145,6 +145,7 @@ export interface Observacion {
   importancia: Importancia;
   recomendacion: string | null;
   estado: EstadoObservacion;
+  pendiente?: boolean; // registrada sin conexión y aún no enviada al servidor
 }
 
 // Nota de seguimiento del coordinador sobre un compromiso (HU-16).
@@ -165,6 +166,7 @@ export interface Compromiso {
   fechaLimite: string;
   estado: EstadoCompromiso;
   seguimientos?: Seguimiento[]; // llega en el detalle de la visita
+  pendiente?: boolean; // registrado sin conexión y aún no enviado al servidor
 }
 
 export interface Evidencia {

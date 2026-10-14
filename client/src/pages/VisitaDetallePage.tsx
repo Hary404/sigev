@@ -26,8 +26,10 @@ import { ObservacionesLista } from '@/components/ObservacionesLista';
 import { ObservacionesRegistro } from '@/components/ObservacionesRegistro';
 import { RegistroVisitaForm } from '@/components/RegistroVisitaForm';
 import { useAuth } from '@/hooks/useAuth';
+import { useCola } from '@/hooks/useCola';
 import { api } from '@/lib/api';
 import { obtenerConRespaldo } from '@/lib/conRespaldo';
+import { registrar } from '@/lib/registroCampo';
 import {
   TONO_ESTADO_GENERAL,
   TONO_ESTADO_VISITA,
@@ -74,6 +76,9 @@ export function VisitaDetallePage() {
   const [errorRevision, setErrorRevision] = useState<string | null>(null);
   const [guardadoEn, setGuardadoEn] = useState<string | null>(null);
 
+  // Cuando la cola termina de sincronizar se vuelve a cargar, para ver el estado real del servidor.
+  const { ultimaSincronizacion } = useCola();
+
   // Con conexión se trae del servidor (y se guarda); sin conexión, de la copia del dispositivo (HU-12, CA2).
   useEffect(() => {
     obtenerConRespaldo<VisitaDetalle>(`/visitas/${id}`, `visita:${id}`)
@@ -82,14 +87,15 @@ export function VisitaDetallePage() {
         setGuardadoEn(resultado.guardadoEn);
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'No se pudo cargar la visita'));
-  }, [id]);
+  }, [id, ultimaSincronizacion]);
 
   // El técnico inicia la visita: pasa a "En curso" y se guarda la hora de inicio (HU-08, CA1).
   async function iniciar() {
+    if (!visita) return;
     setErrorInicio(null);
     setIniciando(true);
     try {
-      setVisita(await api<VisitaDetalle>(`/visitas/${id}/iniciar`, { method: 'POST' }));
+      setVisita(await registrar(visita, { tipo: 'INICIAR' })); // con o sin conexión (HU-12)
     } catch (err) {
       setErrorInicio(err instanceof Error ? err.message : 'No se pudo iniciar la visita');
     } finally {

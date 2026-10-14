@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { autorizar } from '../middlewares/auth.middleware.js';
 import { HttpError } from '../middlewares/error.middleware.js';
+import { idempotente } from '../middlewares/idempotencia.middleware.js';
 import { validar } from '../utils/validacion.js';
 import { exigirEnCurso, visitaPropia } from '../utils/visitas.js';
 
@@ -37,7 +38,7 @@ async function observacionDeVisita(observacionId: string, visitaId: string) {
 }
 
 // POST /api/visitas/:id/observaciones → agregar una observación (estado inicial: Abierta)
-registroRouter.post('/observaciones', autorizar('TECNICO'), async (req, res) => {
+registroRouter.post('/observaciones', autorizar('TECNICO'), idempotente('Observacion', 'CREAR'), async (req, res) => {
   const visitaId = validar(z.uuid(), req.params.id);
   const datos = validar(observacionSchema, req.body);
   exigirEnCurso((await visitaPropia(visitaId, req.usuario!.id)).estado);
@@ -100,7 +101,7 @@ async function compromisoDeVisita(compromisoId: string, visitaId: string) {
 }
 
 // POST /api/visitas/:id/compromisos → registrar un compromiso (estado inicial: Pendiente)
-registroRouter.post('/compromisos', autorizar('TECNICO'), async (req, res) => {
+registroRouter.post('/compromisos', autorizar('TECNICO'), idempotente('Compromiso', 'CREAR'), async (req, res) => {
   const visitaId = validar(z.uuid(), req.params.id);
   const datos = validar(compromisoSchema, req.body);
   const visita = await visitaPropia(visitaId, req.usuario!.id);

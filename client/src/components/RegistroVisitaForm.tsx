@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Campo } from '@/components/Campo';
 import { MensajeError } from '@/components/MensajeError';
-import { api } from '@/lib/api';
+import { registrar } from '@/lib/registroCampo';
 import { horaCorta } from '@/lib/fechas';
 import { cn } from '@/lib/utils';
 import { NOMBRE_ESTADO_GENERAL, type EstadoGeneral, type VisitaDetalle } from '@/types';
@@ -90,10 +90,7 @@ export function RegistroVisitaForm({ visita, onActualizada }: Props) {
     setError(null);
     setEnviando(true);
     try {
-      const actualizada = await api<VisitaDetalle>(`/visitas/${visita.id}/registro`, {
-        method: 'PATCH',
-        body: JSON.stringify(datos()),
-      });
+      const actualizada = await registrar(visita, { tipo: 'REGISTRO', datos: datos() });
       onActualizada(actualizada);
       setGuardadoA(horaCorta(new Date().toISOString()));
     } catch (err) {
@@ -114,10 +111,7 @@ export function RegistroVisitaForm({ visita, onActualizada }: Props) {
     setError(null);
     setEnviando(true);
     try {
-      const actualizada = await api<VisitaDetalle>(`/visitas/${visita.id}/finalizar`, {
-        method: 'POST',
-        body: JSON.stringify(datos()),
-      });
+      const actualizada = await registrar(visita, { tipo: 'FINALIZAR', datos: datos() });
       onActualizada(actualizada);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo finalizar la visita');

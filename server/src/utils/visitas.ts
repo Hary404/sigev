@@ -16,3 +16,13 @@ export function exigirEnCurso(estado: string) {
     throw new HttpError(409, 'Solo se puede registrar información en una visita en curso');
   }
 }
+
+// Hora en que el técnico hizo algo en el dispositivo (puede llegar horas después si estaba sin conexión).
+// Si no llega, o viene "del futuro" por un reloj mal configurado, se usa la hora del servidor.
+export function horaDelDispositivo(texto?: string): Date {
+  const ahora = new Date();
+  if (!texto) return ahora;
+  const hora = new Date(texto);
+  const margen = 5 * 60 * 1000; // 5 minutos de tolerancia
+  return hora.getTime() > ahora.getTime() + margen ? ahora : hora;
+}

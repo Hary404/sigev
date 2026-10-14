@@ -7,6 +7,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
+import { EstadoSincronizacion } from '@/components/EstadoSincronizacion';
 import { IndicadorConexion } from '@/components/IndicadorConexion';
 import { Separator } from '@/components/ui/separator';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
@@ -53,6 +54,7 @@ export function Layout() {
           </Breadcrumb>
           <div className="ml-auto flex items-center gap-1">
             <IndicadorConexion />
+            <EstadoSincronizacion />
             <ThemeToggle />
             <UserMenu />
           </div>

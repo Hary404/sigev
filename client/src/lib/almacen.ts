@@ -54,3 +54,22 @@ export async function vaciarCache(): Promise<void> {
   const almacen = (await bd()).transaction('cache', 'readwrite').objectStore('cache');
   await esperar(almacen.clear());
 }
+
+// ---------- Cola de operaciones por enviar (HU-12, HU-13) ----------
+
+// Guarda (o actualiza) una operación de la cola. Se identifica por su "id" (UUID).
+export async function guardarOperacion<T extends { id: string }>(operacion: T): Promise<void> {
+  const almacen = (await bd()).transaction('cola', 'readwrite').objectStore('cola');
+  await esperar(almacen.put(operacion));
+}
+
+// Todas las operaciones de la cola.
+export async function leerOperaciones<T>(): Promise<T[]> {
+  const almacen = (await bd()).transaction('cola').objectStore('cola');
+  return (await esperar(almacen.getAll())) as T[];
+}
+
+export async function borrarOperacion(id: string): Promise<void> {
+  const almacen = (await bd()).transaction('cola', 'readwrite').objectStore('cola');
+  await esperar(almacen.delete(id));
+}
