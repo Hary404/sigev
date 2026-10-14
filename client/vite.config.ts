@@ -40,6 +40,10 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  // Para probar desde el celular con un túnel https de Cloudflare (npm run preview + cloudflared)
+  preview: {
+    allowedHosts: ['.trycloudflare.com'],
+  },
   server: {
     port: 5173,
     proxy: {
