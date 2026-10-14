@@ -179,6 +179,8 @@ export interface Evidencia {
   tipoMime: string;
   tamanoBytes: number;
   fechaCaptura: string;
+  pendiente?: boolean; // tomada sin conexión y aún no enviada al servidor
+  archivoLocal?: Blob; // la foto guardada en el dispositivo mientras se envía
 }
 
 // Lo que devuelve GET /api/visitas/:id

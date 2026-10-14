@@ -7,10 +7,13 @@ import { Campo } from '@/components/Campo';
 import { FotoEvidencia } from '@/components/FotoEvidencia';
 import { MensajeError } from '@/components/MensajeError';
 import { SelectNativo } from '@/components/SelectNativo';
+import { EstadoBadge } from '@/components/EstadoBadge';
+import { useEnLinea } from '@/hooks/useEnLinea';
 import { api } from '@/lib/api';
 import { fechaHoraCaptura } from '@/lib/fechas';
 import { comprimirImagen, tamanoLegible } from '@/lib/imagenes';
-import type { Evidencia, Observacion } from '@/types';
+import { registrar } from '@/lib/registroCampo';
+import type { Evidencia, Observacion, VisitaDetalle } from '@/types';
 
 const MAX_FOTOS = 20; // RN-09; el servidor aplica el mismo límite
 
@@ -23,14 +26,17 @@ interface Pendiente {
 }
 
 interface Props {
-  visitaId: string;
+  visita: VisitaDetalle;
   evidencias: Evidencia[];
   observaciones: Observacion[];
   onCambio: (evidencias: Evidencia[]) => void;
 }
 
 // Fotos de evidencia mientras la visita está en curso (HU-09).
-export function EvidenciasRegistro({ visitaId, evidencias, observaciones, onCambio }: Props) {
+export function EvidenciasRegistro({ visita, evidencias, observaciones, onCambio }: Props) {
+  const enLinea = useEnLinea();
+  // Solo se puede relacionar con observaciones que ya están en el servidor.
+  const enviadas = observaciones.filter((o) => !o.pendiente);
   const camara = useRef<HTMLInputElement>(null);
   const galeria = useRef<HTMLInputElement>(null);
 
@@ -75,16 +81,18 @@ export function EvidenciasRegistro({ visitaId, evidencias, observaciones, onCamb
     setError(null);
     setSubiendo(true);
     try {
-      const params = new URLSearchParams({ fechaCaptura: pendiente.fechaCaptura });
-      if (descripcion.trim()) params.set('descripcion', descripcion.trim());
-      if (observacionId) params.set('observacionId', observacionId);
-
-      const nueva = await api<Evidencia>(`/visitas/${visitaId}/evidencias?${params.toString()}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'image/jpeg' },
-        body: pendiente.blob,
+      // Con o sin conexión; si no hay señal la foto queda guardada en la cola (HU-12)
+      const nueva = await registrar(visita, {
+        tipo: 'EVIDENCIA',
+        datos: {
+          archivo: pendiente.blob,
+          descripcion: descripcion.trim() || null,
+          observacionId: observacionId || null,
+          fechaCaptura: pendiente.fechaCaptura,
+        },
       });
-      onCambio([...evidencias, nueva]);
+      const agregada = nueva.evidencias.find((e) => !visita.evidencias.some((x) => x.id === e.id));
+      if (agregada) onCambio([...evidencias, agregada]);
       setPendiente(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo subir la foto');
@@ -97,7 +105,7 @@ export function EvidenciasRegistro({ visitaId, evidencias, observaciones, onCamb
     if (!window.confirm('¿Quitar esta foto de la visita?')) return;
     setError(null);
     try {
-      await api(`/visitas/${visitaId}/evidencias/${e.id}`, { method: 'DELETE' });
+      await api(`/visitas/${visita.id}/evidencias/${e.id}`, { method: 'DELETE' });
       onCambio(evidencias.filter((x) => x.id !== e.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo quitar la foto');
@@ -112,7 +120,10 @@ export function EvidenciasRegistro({ visitaId, evidencias, observaciones, onCamb
         <CardTitle className="text-base font-bold">
           Evidencias fotográficas ({evidencias.length}/{MAX_FOTOS})
         </CardTitle>
-        <CardDescription>Las fotos se reducen antes de subirlas para ahorrar datos.</CardDescription>
+        <CardDescription>
+          Las fotos se reducen antes de subirlas para ahorrar datos.
+          {!enLinea && ' Sin conexión se guardan en el dispositivo y se envían cuando vuelva la señal.'}
+        </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         {evidencias.length > 0 && (
@@ -121,16 +132,24 @@ export function EvidenciasRegistro({ visitaId, evidencias, observaciones, onCamb
               const observacion = observaciones.find((o) => o.id === e.observacionId);
               return (
                 <figure key={e.id} className="relative grid content-start gap-1.5">
-                  <FotoEvidencia visitaId={visitaId} evidencia={e} />
-                  <Button
-                    variant="secondary"
-                    size="icon-sm"
-                    aria-label="Quitar foto"
-                    onClick={() => void eliminar(e)}
-                    className="absolute top-1.5 right-1.5 shadow-sm"
-                  >
-                    <Trash2 />
-                  </Button>
+                  <FotoEvidencia visitaId={visita.id} evidencia={e} />
+                  {e.pendiente ? (
+                    <EstadoBadge tono="violeta" className="absolute top-1.5 right-1.5 shadow-sm">
+                      Por sincronizar
+                    </EstadoBadge>
+                  ) : (
+                    enLinea && (
+                      <Button
+                        variant="secondary"
+                        size="icon-sm"
+                        aria-label="Quitar foto"
+                        onClick={() => void eliminar(e)}
+                        className="absolute top-1.5 right-1.5 shadow-sm"
+                      >
+                        <Trash2 />
+                      </Button>
+                    )
+                  )}
                   <figcaption className="text-xs">
                     {e.descripcion && <span className="block font-medium">{e.descripcion}</span>}
                     {observacion && <span className="block text-muted-foreground">Sobre: {observacion.descripcion}</span>}
@@ -160,11 +179,11 @@ export function EvidenciasRegistro({ visitaId, evidencias, observaciones, onCamb
                   placeholder="Compuerta de captación con fuga"
                 />
               </Campo>
-              {observaciones.length > 0 && (
+              {enviadas.length > 0 && (
                 <Campo etiqueta="Relacionada con la observación" opcional>
                   <SelectNativo value={observacionId} onChange={(e) => setObservacionId(e.target.value)}>
                     <option value="">Ninguna (foto general de la visita)</option>
-                    {observaciones.map((o) => (
+                    {enviadas.map((o) => (
                       <option key={o.id} value={o.id}>
                         {o.descripcion}
                       </option>
@@ -174,7 +193,7 @@ export function EvidenciasRegistro({ visitaId, evidencias, observaciones, onCamb
               )}
               <div className="flex flex-wrap gap-2">
                 <Button size="lg" onClick={() => void subir()} disabled={subiendo}>
-                  <Upload /> {subiendo ? 'Subiendo…' : 'Guardar foto'}
+                  <Upload /> {subiendo ? 'Guardando…' : 'Guardar foto'}
                 </Button>
                 <Button variant="ghost" size="lg" onClick={() => setPendiente(null)} disabled={subiendo}>
                   Descartar

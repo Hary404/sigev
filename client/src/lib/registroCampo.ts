@@ -5,6 +5,7 @@ import type {
   CategoriaObservacion,
   Compromiso,
   EstadoGeneral,
+  Evidencia,
   Importancia,
   Observacion,
   VisitaDetalle,
@@ -35,13 +36,21 @@ export interface NuevoCompromiso {
   observacionId: string | null;
 }
 
+export interface NuevaEvidencia {
+  archivo: Blob; // la foto ya comprimida
+  descripcion: string | null;
+  observacionId: string | null;
+  fechaCaptura: string;
+}
+
 // Lo que el técnico puede hacer en campo, con o sin conexión.
 export type Accion =
   | { tipo: 'INICIAR' }
   | { tipo: 'REGISTRO'; datos: DatosRegistro }
   | { tipo: 'FINALIZAR'; datos: DatosRegistro }
   | { tipo: 'OBSERVACION'; datos: NuevaObservacion }
-  | { tipo: 'COMPROMISO'; datos: NuevoCompromiso };
+  | { tipo: 'COMPROMISO'; datos: NuevoCompromiso }
+  | { tipo: 'EVIDENCIA'; datos: NuevaEvidencia };
 
 // A qué ruta de la API corresponde cada acción.
 const RUTA: Record<TipoOperacion, { sufijo: string; metodo: 'POST' | 'PATCH' }> = {
@@ -50,7 +59,16 @@ const RUTA: Record<TipoOperacion, { sufijo: string; metodo: 'POST' | 'PATCH' }> 
   FINALIZAR: { sufijo: 'finalizar', metodo: 'POST' },
   OBSERVACION: { sufijo: 'observaciones', metodo: 'POST' },
   COMPROMISO: { sufijo: 'compromisos', metodo: 'POST' },
+  EVIDENCIA: { sufijo: 'evidencias', metodo: 'POST' },
 };
+
+// Los datos de la foto viajan en la dirección (la foto va sola en el cuerpo).
+function parametrosEvidencia({ descripcion, observacionId, fechaCaptura }: NuevaEvidencia) {
+  const params = new URLSearchParams({ fechaCaptura });
+  if (descripcion) params.set('descripcion', descripcion);
+  if (observacionId) params.set('observacionId', observacionId);
+  return `?${params.toString()}`;
+}
 
 // Qué se envía: la hora del dispositivo viaja con "iniciar" y "finalizar" (pueden enviarse horas después).
 function cuerpoDe(accion: Accion, ahora: string): unknown {
@@ -59,6 +77,8 @@ function cuerpoDe(accion: Accion, ahora: string): unknown {
       return { horaInicio: ahora };
     case 'FINALIZAR':
       return { ...accion.datos, horaFin: ahora };
+    case 'EVIDENCIA':
+      return accion.datos.archivo;
     default:
       return accion.datos;
   }
@@ -81,6 +101,20 @@ function aplicarLocal(visita: VisitaDetalle, accion: Accion, idOperacion: string
       const nuevo: Compromiso = { id: idOperacion, ...accion.datos, estado: 'PENDIENTE', pendiente: true };
       return { ...visita, compromisos: ordenarCompromisos([...visita.compromisos, nuevo]) };
     }
+    case 'EVIDENCIA': {
+      const { archivo, descripcion, observacionId, fechaCaptura } = accion.datos;
+      const nueva: Evidencia = {
+        id: idOperacion,
+        observacionId,
+        descripcion,
+        tipoMime: archivo.type || 'image/jpeg',
+        tamanoBytes: archivo.size,
+        fechaCaptura,
+        pendiente: true,
+        archivoLocal: archivo,
+      };
+      return { ...visita, evidencias: [...visita.evidencias, nueva] };
+    }
   }
 }
 
@@ -91,6 +125,8 @@ function combinarRespuesta(visita: VisitaDetalle, accion: Accion, respuesta: unk
       return { ...visita, observaciones: [...visita.observaciones, respuesta as Observacion] };
     case 'COMPROMISO':
       return { ...visita, compromisos: ordenarCompromisos([...visita.compromisos, respuesta as Compromiso]) };
+    case 'EVIDENCIA':
+      return { ...visita, evidencias: [...visita.evidencias, respuesta as Evidencia] };
     default:
       return respuesta as VisitaDetalle; // iniciar, registro y finalizar devuelven la visita completa
   }
@@ -122,7 +158,7 @@ export async function registrar(visita: VisitaDetalle, accion: Accion): Promise<
     tipo: accion.tipo,
     visitaId: visita.id,
     visitaCodigo: visita.codigo,
-    ruta: `/visitas/${visita.id}/${sufijo}`,
+    ruta: `/visitas/${visita.id}/${sufijo}${accion.tipo === 'EVIDENCIA' ? parametrosEvidencia(accion.datos) : ''}`,
     metodo,
     cuerpo: cuerpoDe(accion, ahora),
     creadaEn: ahora,

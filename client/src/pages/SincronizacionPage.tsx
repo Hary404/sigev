@@ -27,6 +27,7 @@ const NOMBRE_OPERACION: Record<TipoOperacion, string> = {
   FINALIZAR: 'Finalización de la visita',
   OBSERVACION: 'Nueva observación',
   COMPROMISO: 'Nuevo compromiso',
+  EVIDENCIA: 'Nueva foto de evidencia',
 };
 
 const ESTADO: Record<EstadoOperacion, { texto: string; tono: Tono }> = {

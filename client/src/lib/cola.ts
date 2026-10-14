@@ -5,7 +5,7 @@ import { borrarOperacion, guardarOperacion, leerOperaciones } from '@/lib/almace
 // Lo que el técnico registra sin conexión se guarda aquí y se envía al servidor, en orden,
 // cuando vuelve la señal. Cada operación tiene un UUID para que el servidor no la repita.
 
-export type TipoOperacion = 'INICIAR' | 'REGISTRO' | 'FINALIZAR' | 'OBSERVACION' | 'COMPROMISO';
+export type TipoOperacion = 'INICIAR' | 'REGISTRO' | 'FINALIZAR' | 'OBSERVACION' | 'COMPROMISO' | 'EVIDENCIA';
 export type EstadoOperacion = 'PENDIENTE' | 'ERROR' | 'SINCRONIZADA';
 
 export interface Operacion {
@@ -44,10 +44,19 @@ export async function encolar(operacion: Operacion): Promise<void> {
 }
 
 // Envía una operación al servidor con su UUID en el encabezado.
+// Las fotos viajan como archivo (Blob); lo demás, como JSON.
 export function enviar<T>(operacion: Pick<Operacion, 'id' | 'ruta' | 'metodo' | 'cuerpo'>): Promise<T> {
+  const { cuerpo } = operacion;
+  if (cuerpo instanceof Blob) {
+    return api<T>(operacion.ruta, {
+      method: operacion.metodo,
+      body: cuerpo,
+      headers: { 'X-Operacion-Id': operacion.id, 'Content-Type': cuerpo.type || 'image/jpeg' },
+    });
+  }
   return api<T>(operacion.ruta, {
     method: operacion.metodo,
-    body: operacion.cuerpo === undefined ? undefined : JSON.stringify(operacion.cuerpo),
+    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
     headers: { 'X-Operacion-Id': operacion.id },
   });
 }

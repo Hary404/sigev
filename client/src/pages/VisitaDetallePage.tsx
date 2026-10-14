@@ -286,7 +286,7 @@ export function VisitaDetallePage() {
                 onCambio={(observaciones) => setVisita((v) => v && { ...v, observaciones })}
               />
               <EvidenciasRegistro
-                visitaId={visita.id}
+                visita={visita}
                 evidencias={visita.evidencias}
                 observaciones={visita.observaciones}
                 onCambio={(evidencias) => setVisita((v) => v && { ...v, evidencias })}

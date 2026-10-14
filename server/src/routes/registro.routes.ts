@@ -180,6 +180,7 @@ const evidenciaQuerySchema = z.object({
 registroRouter.post(
   '/evidencias',
   autorizar('TECNICO'),
+  idempotente('Evidencia', 'CREAR'), // la foto puede llegar desde la cola de sincronización (RN-11)
   express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: MAX_BYTES_FOTO }),
   async (req, res) => {
     const visitaId = validar(z.uuid(), req.params.id);

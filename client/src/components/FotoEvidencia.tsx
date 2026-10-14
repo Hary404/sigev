@@ -12,6 +12,7 @@ interface Props {
 
 // Muestra una foto de evidencia. La descarga con el token (la ruta está protegida)
 // y al tocarla se abre en tamaño completo en otra pestaña.
+// Si la foto se tomó sin conexión y aún no se envía, se muestra la copia del dispositivo.
 export function FotoEvidencia({ visitaId, evidencia, className }: Props) {
   const [url, setUrl] = useState<string | null>(null);
   const [fallo, setFallo] = useState(false);
@@ -19,7 +20,8 @@ export function FotoEvidencia({ visitaId, evidencia, className }: Props) {
   useEffect(() => {
     let activo = true;
     let creada: string | null = null;
-    apiBlob(`/visitas/${visitaId}/evidencias/${evidencia.id}/archivo`)
+    const local = evidencia.archivoLocal;
+    (local ? Promise.resolve(local) : apiBlob(`/visitas/${visitaId}/evidencias/${evidencia.id}/archivo`))
       .then((blob) => {
         if (!activo) return;
         creada = URL.createObjectURL(blob);
@@ -33,7 +35,7 @@ export function FotoEvidencia({ visitaId, evidencia, className }: Props) {
       activo = false;
       if (creada) URL.revokeObjectURL(creada);
     };
-  }, [visitaId, evidencia.id]);
+  }, [visitaId, evidencia.id, evidencia.archivoLocal]);
 
   const caja = cn('aspect-[4/3] w-full overflow-hidden rounded-lg bg-muted', className);
 
