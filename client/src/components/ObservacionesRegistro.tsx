@@ -8,8 +8,10 @@ import { Campo } from '@/components/Campo';
 import { EstadoBadge } from '@/components/EstadoBadge';
 import { MensajeError } from '@/components/MensajeError';
 import { SelectNativo } from '@/components/SelectNativo';
+import { useEnLinea } from '@/hooks/useEnLinea';
 import { api } from '@/lib/api';
 import { TONO_IMPORTANCIA } from '@/lib/estados';
+import { registrar } from '@/lib/registroCampo';
 import { cn } from '@/lib/utils';
 import {
   NOMBRE_CATEGORIA,
@@ -17,6 +19,7 @@ import {
   type CategoriaObservacion,
   type Importancia,
   type Observacion,
+  type VisitaDetalle,
 } from '@/types';
 
 const CATEGORIAS = Object.keys(NOMBRE_CATEGORIA) as CategoriaObservacion[];
@@ -32,14 +35,14 @@ const COLOR_IMPORTANCIA: Record<Importancia, string> = {
 };
 
 interface FormProps {
-  visitaId: string;
+  visita: VisitaDetalle;
   observacion?: Observacion; // si llega, se edita; si no, se crea
   onGuardada: (o: Observacion) => void;
   onCancelar: () => void;
 }
 
 // Formulario corto para una observación (descripción, categoría, importancia y recomendación).
-function ObservacionForm({ visitaId, observacion, onGuardada, onCancelar }: FormProps) {
+function ObservacionForm({ visita, observacion, onGuardada, onCancelar }: FormProps) {
   const [descripcion, setDescripcion] = useState(observacion?.descripcion ?? '');
   const [categoria, setCategoria] = useState<CategoriaObservacion>(observacion?.categoria ?? 'EQUIPOS');
   const [importancia, setImportancia] = useState<Importancia>(observacion?.importancia ?? 'MEDIA');
@@ -51,11 +54,19 @@ function ObservacionForm({ visitaId, observacion, onGuardada, onCancelar }: Form
     setError(null);
     setEnviando(true);
     try {
-      const cuerpo = JSON.stringify({ descripcion, categoria, importancia, recomendacion: recomendacion.trim() || null });
-      const guardada = observacion
-        ? await api<Observacion>(`/visitas/${visitaId}/observaciones/${observacion.id}`, { method: 'PATCH', body: cuerpo })
-        : await api<Observacion>(`/visitas/${visitaId}/observaciones`, { method: 'POST', body: cuerpo });
-      onGuardada(guardada);
+      const datos = { descripcion, categoria, importancia, recomendacion: recomendacion.trim() || null };
+      if (observacion) {
+        // Editar necesita conexión
+        const cuerpo = JSON.stringify(datos);
+        onGuardada(
+          await api<Observacion>(`/visitas/${visita.id}/observaciones/${observacion.id}`, { method: 'PATCH', body: cuerpo }),
+        );
+      } else {
+        // Nueva: con o sin conexión; si no hay señal queda en la cola (HU-12)
+        const nueva = await registrar(visita, { tipo: 'OBSERVACION', datos });
+        const agregada = nueva.observaciones.find((o) => !visita.observaciones.some((x) => x.id === o.id));
+        if (agregada) onGuardada(agregada);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar la observación');
     } finally {
@@ -136,13 +147,14 @@ function ObservacionForm({ visitaId, observacion, onGuardada, onCancelar }: Form
 }
 
 interface Props {
-  visitaId: string;
+  visita: VisitaDetalle;
   observaciones: Observacion[];
   onCambio: (observaciones: Observacion[]) => void;
 }
 
 // Lista editable de observaciones mientras la visita está en curso (HU-09).
-export function ObservacionesRegistro({ visitaId, observaciones, onCambio }: Props) {
+export function ObservacionesRegistro({ visita, observaciones, onCambio }: Props) {
+  const enLinea = useEnLinea();
   // null: sin formulario · 'nueva': agregar · id: editar esa observación
   const [editando, setEditando] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -156,7 +168,7 @@ export function ObservacionesRegistro({ visitaId, observaciones, onCambio }: Pro
     if (!window.confirm(`¿Quitar la observación «${o.descripcion}»?`)) return;
     setError(null);
     try {
-      await api(`/visitas/${visitaId}/observaciones/${o.id}`, { method: 'DELETE' });
+      await api(`/visitas/${visita.id}/observaciones/${o.id}`, { method: 'DELETE' });
       onCambio(observaciones.filter((x) => x.id !== o.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo quitar la observación');
@@ -167,7 +179,10 @@ export function ObservacionesRegistro({ visitaId, observaciones, onCambio }: Pro
     <Card>
       <CardHeader>
         <CardTitle className="text-base font-bold">Observaciones ({observaciones.length})</CardTitle>
-        <CardDescription>Situaciones encontradas en el sitio que requieren atención o seguimiento.</CardDescription>
+        <CardDescription>
+          Situaciones encontradas en el sitio que requieren atención o seguimiento.
+          {!enLinea && ' Sin conexión puedes agregar observaciones; para editarlas o quitarlas necesitas señal.'}
+        </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
         {observaciones.length === 0 && editando !== 'nueva' && (
@@ -180,7 +195,7 @@ export function ObservacionesRegistro({ visitaId, observaciones, onCambio }: Pro
           editando === o.id ? (
             <ObservacionForm
               key={o.id}
-              visitaId={visitaId}
+              visita={visita}
               observacion={o}
               onGuardada={guardada}
               onCancelar={() => setEditando(null)}
@@ -189,14 +204,20 @@ export function ObservacionesRegistro({ visitaId, observaciones, onCambio }: Pro
             <div key={o.id} className="rounded-lg border p-3">
               <div className="flex items-start justify-between gap-2">
                 <p className="font-medium">{o.descripcion}</p>
-                <div className="flex shrink-0 gap-1">
-                  <Button variant="ghost" size="icon-sm" aria-label="Editar observación" onClick={() => setEditando(o.id)}>
-                    <Pencil />
-                  </Button>
-                  <Button variant="ghost" size="icon-sm" aria-label="Quitar observación" onClick={() => void eliminar(o)}>
-                    <Trash2 />
-                  </Button>
-                </div>
+                {o.pendiente ? (
+                  <EstadoBadge tono="violeta">Por sincronizar</EstadoBadge>
+                ) : (
+                  enLinea && (
+                    <div className="flex shrink-0 gap-1">
+                      <Button variant="ghost" size="icon-sm" aria-label="Editar observación" onClick={() => setEditando(o.id)}>
+                        <Pencil />
+                      </Button>
+                      <Button variant="ghost" size="icon-sm" aria-label="Quitar observación" onClick={() => void eliminar(o)}>
+                        <Trash2 />
+                      </Button>
+                    </div>
+                  )
+                )}
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <Badge variant="outline">{NOMBRE_CATEGORIA[o.categoria]}</Badge>
@@ -208,7 +229,7 @@ export function ObservacionesRegistro({ visitaId, observaciones, onCambio }: Pro
         )}
 
         {editando === 'nueva' && (
-          <ObservacionForm visitaId={visitaId} onGuardada={guardada} onCancelar={() => setEditando(null)} />
+          <ObservacionForm visita={visita} onGuardada={guardada} onCancelar={() => setEditando(null)} />
         )}
 
         {error && <MensajeError>{error}</MensajeError>}

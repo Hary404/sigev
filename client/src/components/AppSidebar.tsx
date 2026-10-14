@@ -1,5 +1,14 @@
 import { NavLink, useLocation } from 'react-router';
-import { CalendarCheck, ClipboardList, FolderKanban, LayoutDashboard, Users, Zap, type LucideIcon } from 'lucide-react';
+import {
+  CalendarCheck,
+  ClipboardList,
+  FolderKanban,
+  LayoutDashboard,
+  RefreshCw,
+  Users,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react';
 import {
   Sidebar,
   SidebarContent,
@@ -23,6 +32,7 @@ const ICONOS: Record<string, LucideIcon> = {
   '/visitas': CalendarCheck,
   '/proyectos': FolderKanban,
   '/tecnico': ClipboardList,
+  '/sincronizacion': RefreshCw,
 };
 
 const TITULO_GRUPO: Record<Rol, string> = {

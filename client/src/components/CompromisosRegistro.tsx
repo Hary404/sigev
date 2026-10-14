@@ -8,15 +8,17 @@ import { Campo } from '@/components/Campo';
 import { EstadoBadge } from '@/components/EstadoBadge';
 import { MensajeError } from '@/components/MensajeError';
 import { SelectNativo } from '@/components/SelectNativo';
+import { useEnLinea } from '@/hooks/useEnLinea';
 import { api } from '@/lib/api';
 import { formatoFecha } from '@/lib/fechas';
-import type { Compromiso, Observacion } from '@/types';
+import { registrar } from '@/lib/registroCampo';
+import type { Compromiso, Observacion, VisitaDetalle } from '@/types';
 
 // Responsables frecuentes que se sugieren al escribir (se puede escribir cualquier otro).
 const RESPONSABLES_SUGERIDOS = ['Contratista del proyecto', 'Operador local', 'Comunidad beneficiaria', 'Coordinación IPSE'];
 
 interface FormProps {
-  visitaId: string;
+  visita: VisitaDetalle;
   fechaVisita: string; // AAAA-MM-DD; la fecha límite no puede ser anterior (RN-06)
   observaciones: Observacion[];
   compromiso?: Compromiso; // si llega, se edita; si no, se crea
@@ -24,23 +26,33 @@ interface FormProps {
   onCancelar: () => void;
 }
 
-function CompromisoForm({ visitaId, fechaVisita, observaciones, compromiso, onGuardado, onCancelar }: FormProps) {
+function CompromisoForm({ visita, fechaVisita, observaciones, compromiso, onGuardado, onCancelar }: FormProps) {
   const [accion, setAccion] = useState(compromiso?.accion ?? '');
   const [responsable, setResponsable] = useState(compromiso?.responsable ?? '');
   const [fechaLimite, setFechaLimite] = useState(compromiso?.fechaLimite.slice(0, 10) ?? '');
   const [observacionId, setObservacionId] = useState(compromiso?.observacionId ?? '');
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // Solo se puede vincular a observaciones que ya están en el servidor (las pendientes aún no tienen su id real).
+  const enviadas = observaciones.filter((o) => !o.pendiente);
 
   async function enviar() {
     setError(null);
     setEnviando(true);
     try {
-      const cuerpo = JSON.stringify({ accion, responsable, fechaLimite, observacionId: observacionId || null });
-      const guardado = compromiso
-        ? await api<Compromiso>(`/visitas/${visitaId}/compromisos/${compromiso.id}`, { method: 'PATCH', body: cuerpo })
-        : await api<Compromiso>(`/visitas/${visitaId}/compromisos`, { method: 'POST', body: cuerpo });
-      onGuardado(guardado);
+      const datos = { accion, responsable, fechaLimite, observacionId: observacionId || null };
+      if (compromiso) {
+        // Editar necesita conexión
+        const cuerpo = JSON.stringify(datos);
+        onGuardado(
+          await api<Compromiso>(`/visitas/${visita.id}/compromisos/${compromiso.id}`, { method: 'PATCH', body: cuerpo }),
+        );
+      } else {
+        // Nuevo: con o sin conexión; si no hay señal queda en la cola (HU-12)
+        const nueva = await registrar(visita, { tipo: 'COMPROMISO', datos });
+        const agregado = nueva.compromisos.find((c) => !visita.compromisos.some((x) => x.id === c.id));
+        if (agregado) onGuardado(agregado);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar el compromiso');
     } finally {
@@ -87,11 +99,15 @@ function CompromisoForm({ visitaId, fechaVisita, observaciones, compromiso, onGu
         </Campo>
       </div>
 
-      {observaciones.length > 0 && (
-        <Campo etiqueta="Surge de la observación" opcional>
+      {enviadas.length > 0 && (
+        <Campo
+          etiqueta="Surge de la observación"
+          opcional
+          ayuda={enviadas.length < observaciones.length ? 'Las observaciones por sincronizar aún no se pueden vincular.' : undefined}
+        >
           <SelectNativo value={observacionId} onChange={(e) => setObservacionId(e.target.value)}>
             <option value="">Ninguna (compromiso general de la visita)</option>
-            {observaciones.map((o) => (
+            {enviadas.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.descripcion}
               </option>
@@ -115,7 +131,7 @@ function CompromisoForm({ visitaId, fechaVisita, observaciones, compromiso, onGu
 }
 
 interface Props {
-  visitaId: string;
+  visita: VisitaDetalle;
   fechaVisita: string;
   compromisos: Compromiso[];
   observaciones: Observacion[];
@@ -123,7 +139,8 @@ interface Props {
 }
 
 // Lista editable de compromisos mientras la visita está en curso (HU-11).
-export function CompromisosRegistro({ visitaId, fechaVisita, compromisos, observaciones, onCambio }: Props) {
+export function CompromisosRegistro({ visita, fechaVisita, compromisos, observaciones, onCambio }: Props) {
+  const enLinea = useEnLinea();
   // null: sin formulario · 'nuevo': agregar · id: editar ese compromiso
   const [editando, setEditando] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -138,20 +155,23 @@ export function CompromisosRegistro({ visitaId, fechaVisita, compromisos, observ
     if (!window.confirm(`¿Quitar el compromiso «${c.accion}»?`)) return;
     setError(null);
     try {
-      await api(`/visitas/${visitaId}/compromisos/${c.id}`, { method: 'DELETE' });
+      await api(`/visitas/${visita.id}/compromisos/${c.id}`, { method: 'DELETE' });
       onCambio(compromisos.filter((x) => x.id !== c.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo quitar el compromiso');
     }
   }
 
-  const props = { visitaId, fechaVisita, observaciones, onGuardado: guardado, onCancelar: () => setEditando(null) };
+  const props = { visita, fechaVisita, observaciones, onGuardado: guardado, onCancelar: () => setEditando(null) };
 
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base font-bold">Compromisos ({compromisos.length})</CardTitle>
-        <CardDescription>Acciones acordadas en la visita, con su responsable y fecha límite.</CardDescription>
+        <CardDescription>
+          Acciones acordadas en la visita, con su responsable y fecha límite.
+          {!enLinea && ' Sin conexión puedes agregar compromisos; para editarlos o quitarlos necesitas señal.'}
+        </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
         {compromisos.length === 0 && editando !== 'nuevo' && (
@@ -167,14 +187,20 @@ export function CompromisosRegistro({ visitaId, fechaVisita, compromisos, observ
             <div key={c.id} className="rounded-lg border p-3">
               <div className="flex items-start justify-between gap-2">
                 <p className="font-medium">{c.accion}</p>
-                <div className="flex shrink-0 gap-1">
-                  <Button variant="ghost" size="icon-sm" aria-label="Editar compromiso" onClick={() => setEditando(c.id)}>
-                    <Pencil />
-                  </Button>
-                  <Button variant="ghost" size="icon-sm" aria-label="Quitar compromiso" onClick={() => void eliminar(c)}>
-                    <Trash2 />
-                  </Button>
-                </div>
+                {c.pendiente ? (
+                  <EstadoBadge tono="violeta">Por sincronizar</EstadoBadge>
+                ) : (
+                  enLinea && (
+                    <div className="flex shrink-0 gap-1">
+                      <Button variant="ghost" size="icon-sm" aria-label="Editar compromiso" onClick={() => setEditando(c.id)}>
+                        <Pencil />
+                      </Button>
+                      <Button variant="ghost" size="icon-sm" aria-label="Quitar compromiso" onClick={() => void eliminar(c)}>
+                        <Trash2 />
+                      </Button>
+                    </div>
+                  )
+                )}
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">

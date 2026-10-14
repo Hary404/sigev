@@ -54,7 +54,10 @@ export const MENU: Record<Rol, { ruta: string; texto: string }[]> = {
     { ruta: '/visitas', texto: 'Visitas' },
     { ruta: '/proyectos', texto: 'Proyectos' },
   ],
-  TECNICO: [{ ruta: '/tecnico', texto: 'Mis visitas' }],
+  TECNICO: [
+    { ruta: '/tecnico', texto: 'Mis visitas' },
+    { ruta: '/sincronizacion', texto: 'Sincronización' },
+  ],
 };
 
 export type TipoVisita = 'SEGUIMIENTO_OBRA' | 'MANTENIMIENTO' | 'VERIFICACION_TECNICA' | 'CIERRE';

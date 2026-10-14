@@ -11,6 +11,7 @@ import { MisVisitasPage } from './pages/MisVisitasPage';
 import { VisitaDetallePage } from './pages/VisitaDetallePage';
 import { ProyectoDetallePage } from './pages/ProyectoDetallePage';
 import { PanelCoordinadorPage } from './pages/PanelCoordinadorPage';
+import { SincronizacionPage } from './pages/SincronizacionPage';
 
 // Envía a cada usuario a la página inicial de su rol.
 function RedireccionInicio() {
@@ -49,6 +50,7 @@ export default function App() {
 
           <Route element={<RutaProtegida roles={['TECNICO']} />}>
             <Route path="tecnico" element={<MisVisitasPage />} />
+            <Route path="sincronizacion" element={<SincronizacionPage />} />
           </Route>
         </Route>
       </Route>

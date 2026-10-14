@@ -281,7 +281,7 @@ export function VisitaDetallePage() {
           {registrando && (
             <>
               <ObservacionesRegistro
-                visitaId={visita.id}
+                visita={visita}
                 observaciones={visita.observaciones}
                 onCambio={(observaciones) => setVisita((v) => v && { ...v, observaciones })}
               />
@@ -292,7 +292,7 @@ export function VisitaDetallePage() {
                 onCambio={(evidencias) => setVisita((v) => v && { ...v, evidencias })}
               />
               <CompromisosRegistro
-                visitaId={visita.id}
+                visita={visita}
                 fechaVisita={visita.fechaProgramada.slice(0, 10)}
                 compromisos={visita.compromisos}
                 observaciones={visita.observaciones}

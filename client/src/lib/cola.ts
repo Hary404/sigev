@@ -1,5 +1,5 @@
 import { ApiError, api, esErrorDeConexion } from '@/lib/api';
-import { guardarOperacion, leerOperaciones } from '@/lib/almacen';
+import { borrarOperacion, guardarOperacion, leerOperaciones } from '@/lib/almacen';
 
 // Cola de sincronización (HU-12, HU-13, RN-11).
 // Lo que el técnico registra sin conexión se guarda aquí y se envía al servidor, en orden,
@@ -109,4 +109,27 @@ export async function resumenCola() {
     sincronizando,
     ultimaSincronizacion,
   };
+}
+
+// HU-14: vuelve a poner en cola una operación con error y la intenta enviar de nuevo.
+export async function reintentar(id: string): Promise<void> {
+  const operacion = (await leerOperaciones<Operacion>()).find((o) => o.id === id);
+  if (!operacion) return;
+  await guardarOperacion({ ...operacion, estado: 'PENDIENTE', error: null });
+  avisar();
+  if (navigator.onLine) await sincronizar();
+}
+
+// Quita una operación de la cola sin enviarla (por ejemplo, un error que ya no tiene arreglo).
+export async function descartar(id: string): Promise<void> {
+  await borrarOperacion(id);
+  avisar();
+}
+
+// Borra del historial las operaciones que ya llegaron al servidor.
+export async function limpiarSincronizadas(): Promise<void> {
+  for (const operacion of await leerOperaciones<Operacion>()) {
+    if (operacion.estado === 'SINCRONIZADA') await borrarOperacion(operacion.id);
+  }
+  avisar();
 }
