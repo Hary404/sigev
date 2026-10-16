@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { autenticar, autorizar } from '../middlewares/auth.middleware.js';
 import { HttpError } from '../middlewares/error.middleware.js';
+import { auditar } from '../utils/auditoria.js';
 import { validar } from '../utils/validacion.js';
 
 export const proyectosRouter = Router();
@@ -105,7 +106,7 @@ proyectosRouter.get('/:id', async (req, res) => {
 });
 
 // POST /api/proyectos → crear proyecto (HU-03, CA1 y CA2)
-proyectosRouter.post('/', autorizar('COORDINADOR'), async (req, res) => {
+proyectosRouter.post('/', autorizar('COORDINADOR'), auditar('PROYECTO_CREADO', 'Proyecto', (r) => `${r.body?.codigo ?? ''} · ${r.body?.nombre ?? ''}`), async (req, res) => {
   const datos = validar(crearSchema, req.body);
 
   const repetido = await prisma.proyecto.findUnique({ where: { codigo: datos.codigo } });
@@ -118,7 +119,7 @@ proyectosRouter.post('/', autorizar('COORDINADOR'), async (req, res) => {
 });
 
 // PATCH /api/proyectos/:id → editar proyecto (HU-03, CA3)
-proyectosRouter.patch('/:id', autorizar('COORDINADOR'), async (req, res) => {
+proyectosRouter.patch('/:id', autorizar('COORDINADOR'), auditar('PROYECTO_EDITADO', 'Proyecto', (r) => `Campos: ${Object.keys(r.body ?? {}).join(', ')}`), async (req, res) => {
   const id = validar(z.uuid(), req.params.id);
   const datos = validar(editarSchema, req.body);
 

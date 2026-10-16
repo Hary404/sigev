@@ -8,6 +8,8 @@ export interface AuthContextValue {
   avisoSesion: string | null;
   iniciarSesion: (correo: string, password: string) => Promise<Usuario>;
   cerrarSesion: () => void;
+  // Reemplaza los datos del usuario (por ejemplo, después de cambiar la contraseña).
+  actualizarUsuario: (usuario: Usuario) => void;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

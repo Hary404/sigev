@@ -5,10 +5,11 @@ import {
   FolderKanban,
   LayoutDashboard,
   RefreshCw,
+  ScrollText,
   Users,
-  Zap,
   type LucideIcon,
 } from 'lucide-react';
+import { LogoSigev } from '@/components/LogoSigev';
 import {
   Sidebar,
   SidebarContent,
@@ -33,6 +34,7 @@ const ICONOS: Record<string, LucideIcon> = {
   '/proyectos': FolderKanban,
   '/tecnico': ClipboardList,
   '/sincronizacion': RefreshCw,
+  '/auditoria': ScrollText,
 };
 
 const TITULO_GRUPO: Record<Rol, string> = {
@@ -53,12 +55,12 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <NavLink to="/">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                  <Zap className="size-4" />
-                </div>
+                <LogoSigev className="size-8 shrink-0" />
                 <div className="grid flex-1 text-left leading-tight">
                   <span className="font-heading text-base font-bold text-white">SIGEV</span>
-                  <span className="text-xs text-sidebar-foreground/70">Visitas técnicas ZNI</span>
+                  <span className="truncate text-xs text-sidebar-foreground/70" title="Sistema de Información para la Gestión de Evidencias y Visitas">
+                    Gestión de evidencias y visitas
+                  </span>
                 </div>
               </NavLink>
             </SidebarMenuButton>

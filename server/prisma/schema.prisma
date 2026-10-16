@@ -93,12 +93,18 @@ model Usuario {
   identificacion String?
   cargo          String? // cargo o número de contrato
   dependencia    String?
+  // Seguridad: bloqueo por intentos fallidos y contraseña temporal
+  intentosFallidos    Int       @default(0)
+  bloqueadoHasta      DateTime?
+  debeCambiarPassword Boolean   @default(false)
+  passwordCambiadaEn  DateTime?
   creadoEn     DateTime @default(now())
 
   visitasEjecutadas  Visita[]        @relation("TecnicoVisita")
   visitasProgramadas Visita[]        @relation("CoordinadorVisita")
   seguimientos       Seguimiento[]
   operaciones        OperacionSync[]
+  auditoria          Auditoria[]
 
   @@map("usuarios")
 }
@@ -254,4 +260,23 @@ model OperacionSync {
   usuario Usuario @relation(fields: [usuarioId], references: [id])
 
   @@map("operaciones_sync")
+}
+
+// Bitácora de auditoría: quién hizo qué y cuándo (controles de seguridad, t32).
+model Auditoria {
+  id        String   @id @default(uuid()) @db.Uuid
+  usuarioId String?  @db.Uuid // vacío si el intento fue con un correo que no existe
+  correo    String?
+  accion    String
+  entidad   String?
+  entidadId String?
+  detalle   String?
+  ip        String?
+  creadoEn  DateTime @default(now())
+
+  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([creadoEn])
+  @@index([accion])
+  @@map("auditoria")
 }

@@ -13,6 +13,8 @@ import { ProyectoDetallePage } from './pages/ProyectoDetallePage';
 import { PanelCoordinadorPage } from './pages/PanelCoordinadorPage';
 import { SincronizacionPage } from './pages/SincronizacionPage';
 import { InformeVisitaPage } from './pages/InformeVisitaPage';
+import { CambiarPasswordPage } from './pages/CambiarPasswordPage';
+import { AuditoriaPage } from './pages/AuditoriaPage';
 
 // Envía a cada usuario a la página inicial de su rol.
 function RedireccionInicio() {
@@ -27,6 +29,8 @@ export default function App() {
 
       {/* Todo lo de aquí adentro exige sesión iniciada */}
       <Route element={<RutaProtegida />}>
+        {/* Cambio de contraseña: obligatorio con contraseña temporal, o desde el menú del usuario */}
+        <Route path="cambiar-password" element={<CambiarPasswordPage />} />
         {/* Informe de comisión: página aparte (sin menú) para imprimir o guardar como PDF */}
         <Route element={<RutaProtegida roles={['COORDINADOR', 'TECNICO']} />}>
           <Route path="visitas/:id/informe" element={<InformeVisitaPage />} />
@@ -37,6 +41,7 @@ export default function App() {
 
           <Route element={<RutaProtegida roles={['ADMINISTRADOR']} />}>
             <Route path="admin" element={<UsuariosPage />} />
+            <Route path="auditoria" element={<AuditoriaPage />} />
           </Route>
 
           <Route element={<RutaProtegida roles={['COORDINADOR']} />}>

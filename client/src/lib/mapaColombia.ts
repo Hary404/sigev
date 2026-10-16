@@ -1,0 +1,21 @@
+// Mapa de Colombia para dibujar en SVG (lienzo de 400 × 480).
+// Contorno: Natural Earth (dominio público), proyección equirectangular ajustada a la latitud de Colombia.
+
+export const COLOMBIA =
+  'M133.1 356.0 L121.4 349.5 L107.9 340.4 L100.1 344.8 L76.8 341.0 L70.2 329.2 L65.1 329.6 L37.6 313.9 L33.9 305.4 L44.1 303.3 L42.9 289.5 L49.4 279.6 L63.0 277.7 L74.5 260.5 L85.0 246.0 L74.9 239.5 L80.1 223.6 L73.9 198.4 L79.8 191.2 L75.4 167.9 L64.3 153.3 L67.8 139.9 L76.7 141.9 L81.9 133.7 L75.5 117.6 L78.8 113.5 L93.0 114.4 L113.6 95.2 L124.8 92.3 L125.1 83.2 L130.2 60.0 L145.9 47.2 L163.2 46.7 L165.4 41.0 L186.8 43.3 L208.4 29.4 L219.1 23.2 L232.3 10.0 L242.1 11.7 L249.3 18.9 L243.9 28.2 L226.3 32.8 L219.4 46.5 L208.7 54.4 L200.8 64.6 L197.4 84.2 L189.8 100.3 L204.0 102.1 L207.5 114.8 L213.5 120.8 L215.7 131.9 L212.4 142.1 L213.4 147.8 L220.2 150.1 L226.7 159.7 L262.0 157.0 L277.9 160.5 L297.2 184.2 L308.3 181.3 L328.0 182.7 L343.6 179.6 L353.3 184.3 L348.4 199.1 L342.3 208.3 L340.1 228.1 L345.6 246.3 L353.4 254.5 L354.4 260.6 L340.5 274.3 L350.4 280.4 L357.7 290.0 L366.1 317.4 L360.9 320.8 L355.6 304.6 L348.0 295.9 L338.9 305.3 L285.5 304.7 L285.8 321.9 L301.9 324.8 L300.9 335.3 L295.5 332.4 L280.0 337.0 L279.9 356.9 L292.0 367.0 L296.3 382.7 L295.7 394.6 L283.4 470.0 L269.6 455.4 L261.4 454.7 L279.1 426.8 L258.1 413.9 L241.7 416.3 L231.8 411.5 L216.7 418.8 L196.3 415.3 L180.1 386.5 L167.4 379.4 L158.7 366.4 L140.4 353.4 L133.1 356.0 Z';
+
+export const ANCHO_MAPA = 400;
+export const ALTO_MAPA = 480;
+
+// Valores de la proyección con los que se calculó el contorno.
+const K = 0.9975640502598242; // cos(4°): corrige el ancho de los grados de longitud
+const X_MIN = -78.7985170524105;
+const LAT_MAX = 12.437303;
+const ESCALA = 27.486497258221902;
+const X0 = 33.91148768805428;
+const Y0 = 10;
+
+// Convierte latitud y longitud en una posición sobre el mapa.
+export function proyectar(latitud: number, longitud: number): { x: number; y: number } {
+  return { x: X0 + (longitud * K - X_MIN) * ESCALA, y: Y0 + (LAT_MAX - latitud) * ESCALA };
+}

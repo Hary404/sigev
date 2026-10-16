@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { autorizar } from '../middlewares/auth.middleware.js';
 import { HttpError } from '../middlewares/error.middleware.js';
+import { auditar } from '../utils/auditoria.js';
 import { validar } from '../utils/validacion.js';
 
 // Seguimiento del coordinador sobre una visita ya registrada (HU-16):
@@ -37,7 +38,7 @@ const seguimientoSchema = z.object({
 });
 
 // POST /api/visitas/:id/compromisos/:compId/seguimientos → cambiar estado del compromiso con una nota (HU-16, CA1)
-seguimientoRouter.post('/compromisos/:compId/seguimientos', autorizar('COORDINADOR'), async (req, res) => {
+seguimientoRouter.post('/compromisos/:compId/seguimientos', autorizar('COORDINADOR'), auditar('COMPROMISO_SEGUIMIENTO', 'Compromiso', (r) => `Nuevo estado: ${r.body?.estadoNuevo ?? ''}`), async (req, res) => {
   const visitaId = validar(z.uuid(), (req.params as Record<string, string>).id); // :id del router padre
   const compId = validar(z.uuid(), req.params.compId);
   const datos = validar(seguimientoSchema, req.body);
@@ -69,7 +70,7 @@ seguimientoRouter.post('/compromisos/:compId/seguimientos', autorizar('COORDINAD
 });
 
 // PATCH /api/visitas/:id/observaciones/:obsId/estado → abrir, poner en seguimiento o cerrar una observación
-seguimientoRouter.patch('/observaciones/:obsId/estado', autorizar('COORDINADOR'), async (req, res) => {
+seguimientoRouter.patch('/observaciones/:obsId/estado', autorizar('COORDINADOR'), auditar('OBSERVACION_ESTADO', 'Observacion', (r) => `Nuevo estado: ${r.body?.estado ?? ''}`), async (req, res) => {
   const visitaId = validar(z.uuid(), (req.params as Record<string, string>).id); // :id del router padre
   const obsId = validar(z.uuid(), req.params.obsId);
   const { estado } = validar(z.object({ estado: z.enum(ESTADOS_OBSERVACION) }), req.body);

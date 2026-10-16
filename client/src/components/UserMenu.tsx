@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router';
-import { ChevronDown, LogOut } from 'lucide-react';
+import { ChevronDown, KeyRound, LogOut } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -58,6 +58,9 @@ export function UserMenu() {
           <span className="text-xs font-normal text-muted-foreground">{usuario.correo}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => navigate('/cambiar-password')}>
+          <KeyRound /> Cambiar contraseña
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={salir}>
           <LogOut /> Cerrar sesión
         </DropdownMenuItem>

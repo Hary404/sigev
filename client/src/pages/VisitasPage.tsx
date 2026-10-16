@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { CalendarClock, FilterX, Plus } from 'lucide-react';
+import { CalendarClock, CalendarDays, FilterX, List, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { CalendarioVisitas } from '@/components/CalendarioVisitas';
 import { Campo } from '@/components/Campo';
 import { EstadoBadge } from '@/components/EstadoBadge';
 import { FilaMensaje } from '@/components/FilaMensaje';
@@ -15,6 +16,7 @@ import { VisitaForm } from '@/components/VisitaForm';
 import { api } from '@/lib/api';
 import { TONO_ESTADO_VISITA } from '@/lib/estados';
 import { formatoFecha } from '@/lib/fechas';
+import { cn } from '@/lib/utils';
 import {
   NOMBRE_ESTADO_VISITA,
   NOMBRE_TIPO_VISITA,
@@ -48,6 +50,8 @@ export function VisitasPage() {
   const [error, setError] = useState<string | null>(null);
   // null: sin formulario · 'nueva': programar · VisitaResumen: reprogramar esa visita
   const [formulario, setFormulario] = useState<VisitaResumen | 'nueva' | null>(null);
+  // Cómo se muestran las visitas: tabla (por defecto) o calendario del mes.
+  const [vista, setVista] = useState<'lista' | 'calendario'>('lista');
 
   // Técnicos para el filtro (se cargan una sola vez).
   useEffect(() => {
@@ -156,15 +160,42 @@ export function VisitasPage() {
 
       <div className="-mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
         <span>{cargando ? 'Buscando…' : `${visitas.length} visita(s) encontrada(s)`}</span>
-        {hayFiltros && (
-          <Button variant="ghost" size="sm" onClick={limpiarFiltros}>
-            <FilterX /> Limpiar filtros
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {hayFiltros && (
+            <Button variant="ghost" size="sm" onClick={limpiarFiltros}>
+              <FilterX /> Limpiar filtros
+            </Button>
+          )}
+          {/* Lista o calendario */}
+          <div role="group" aria-label="Forma de ver las visitas" className="flex rounded-lg border bg-card p-0.5">
+            {(
+              [
+                ['lista', 'Lista', List],
+                ['calendario', 'Calendario', CalendarDays],
+              ] as const
+            ).map(([valor, texto, Icono]) => (
+              <button
+                key={valor}
+                type="button"
+                aria-pressed={vista === valor}
+                onClick={() => setVista(valor)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors',
+                  vista === valor ? 'bg-sidebar font-medium text-white dark:bg-primary' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Icono className="size-4" /> {texto}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {error && <MensajeError>{error}</MensajeError>}
 
+      {vista === 'calendario' ? (
+        <CalendarioVisitas visitas={visitas} />
+      ) : (
       <Card className="gap-0 py-0">
         <Table className="min-w-205">
           <TableHeader>
@@ -214,6 +245,7 @@ export function VisitasPage() {
           </TableBody>
         </Table>
       </Card>
+      )}
     </>
   );
 }

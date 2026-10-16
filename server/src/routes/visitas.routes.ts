@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma.js';
 import { autenticar, autorizar } from '../middlewares/auth.middleware.js';
 import { HttpError } from '../middlewares/error.middleware.js';
 import { idempotente } from '../middlewares/idempotencia.middleware.js';
+import { auditar } from '../utils/auditoria.js';
 import { validar } from '../utils/validacion.js';
 import { exigirEnCurso, horaDelDispositivo, visitaPropia } from '../utils/visitas.js';
 import { registroRouter } from './registro.routes.js';
@@ -152,7 +153,7 @@ visitasRouter.get('/:id', async (req, res) => {
 });
 
 // POST /api/visitas → programar una visita (HU-05)
-visitasRouter.post('/', autorizar('COORDINADOR'), async (req, res) => {
+visitasRouter.post('/', autorizar('COORDINADOR'), auditar('VISITA_PROGRAMADA', 'Visita', (r) => `Fecha ${r.body?.fechaProgramada ?? ''}`), async (req, res) => {
   const datos = validar(programarSchema, req.body);
 
   if (datos.fechaProgramada < hoyColombia()) {
@@ -186,7 +187,7 @@ visitasRouter.post('/', autorizar('COORDINADOR'), async (req, res) => {
 });
 
 // PATCH /api/visitas/:id → reprogramar o reasignar una visita que no ha iniciado (HU-06, RN-03)
-visitasRouter.patch('/:id', autorizar('COORDINADOR'), async (req, res) => {
+visitasRouter.patch('/:id', autorizar('COORDINADOR'), auditar('VISITA_REPROGRAMADA', 'Visita', (r) => `Fecha ${r.body?.fechaProgramada ?? ''}`), async (req, res) => {
   const id = validar(z.uuid(), req.params.id);
   const datos = validar(reprogramarSchema, req.body);
 
@@ -299,7 +300,7 @@ visitasRouter.patch('/:id/registro', autorizar('TECNICO'), idempotente('Visita',
 });
 
 // POST /api/visitas/:id/finalizar → guarda los últimos datos y cierra el registro (HU-08, CA3)
-visitasRouter.post('/:id/finalizar', autorizar('TECNICO'), idempotente('Visita', 'ACTUALIZAR'), async (req, res) => {
+visitasRouter.post('/:id/finalizar', autorizar('TECNICO'), idempotente('Visita', 'ACTUALIZAR'), auditar('VISITA_FINALIZADA', 'Visita'), async (req, res) => {
   const id = validar(z.uuid(), req.params.id);
   const { horaFin, ...datos } = validar(finalizarSchema, req.body ?? {});
   const actual = await visitaPropia(id, req.usuario!.id);
@@ -330,7 +331,7 @@ visitasRouter.post('/:id/finalizar', autorizar('TECNICO'), idempotente('Visita',
 // ---------- Revisión del coordinador (HU-15) ----------
 
 // POST /api/visitas/:id/revisar → el coordinador valida el registro; desde aquí el técnico ya no puede modificarlo (RN-10)
-visitasRouter.post('/:id/revisar', autorizar('COORDINADOR'), async (req, res) => {
+visitasRouter.post('/:id/revisar', autorizar('COORDINADOR'), auditar('VISITA_REVISADA', 'Visita'), async (req, res) => {
   const id = validar(z.uuid(), req.params.id);
   const actual = await prisma.visita.findUnique({ where: { id } });
   if (!actual) {

@@ -5,6 +5,7 @@ export interface Usuario {
   nombre: string;
   correo: string;
   rol: Rol;
+  debeCambiarPassword?: boolean; // tiene una contraseña temporal asignada por el administrador
 }
 
 // Página inicial de cada rol después de iniciar sesión.
@@ -48,6 +49,7 @@ export const MENU: Record<Rol, { ruta: string; texto: string }[]> = {
   ADMINISTRADOR: [
     { ruta: '/admin', texto: 'Usuarios' },
     { ruta: '/proyectos', texto: 'Proyectos' },
+    { ruta: '/auditoria', texto: 'Auditoría' },
   ],
   COORDINADOR: [
     { ruta: '/coordinador', texto: 'Panel' },

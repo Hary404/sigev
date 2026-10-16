@@ -51,6 +51,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return respuesta.usuario;
   }
 
+  function actualizarUsuario(u: Usuario) {
+    usuarioGuardado.guardar(u);
+    setUsuario(u);
+  }
+
   function cerrarSesion() {
     tokenStore.borrar();
     usuarioGuardado.borrar();
@@ -59,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ usuario, cargando, avisoSesion, iniciarSesion, cerrarSesion }}>
+    <AuthContext.Provider value={{ usuario, cargando, avisoSesion, iniciarSesion, cerrarSesion, actualizarUsuario }}>
       {children}
     </AuthContext.Provider>
   );

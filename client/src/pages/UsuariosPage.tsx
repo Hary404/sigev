@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyRound, Pencil, Plus, UserCheck, UserX } from 'lucide-react';
+import { KeyRound, LockOpen, Pencil, Plus, UserCheck, UserX } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,7 +23,12 @@ interface UsuarioAdmin extends Usuario {
   identificacion: string | null;
   cargo: string | null;
   dependencia: string | null;
+  bloqueadoHasta: string | null;
+  debeCambiarPassword: boolean;
 }
+
+// La cuenta está bloqueada por intentos fallidos si la fecha de bloqueo aún no pasa.
+const estaBloqueada = (u: UsuarioAdmin) => u.bloqueadoHasta !== null && new Date(u.bloqueadoHasta) > new Date();
 
 const ROLES: Rol[] = ['ADMINISTRADOR', 'COORDINADOR', 'TECNICO'];
 
@@ -116,7 +121,11 @@ function UsuarioForm({ usuario, esYo, onGuardado, onCancelar }: FormProps) {
           </Campo>
           <Campo
             etiqueta={usuario ? 'Nueva contraseña' : 'Contraseña temporal'}
-            ayuda={usuario ? 'Déjala vacía para no cambiarla.' : 'Mínimo 8 caracteres. Compártela por un medio seguro.'}
+            ayuda={
+              usuario
+                ? 'Déjala vacía para no cambiarla. Si la cambias, es temporal: el usuario deberá cambiarla al entrar.'
+                : 'Mínimo 8 caracteres. Es temporal: el usuario deberá cambiarla al entrar.'
+            }
           >
             <div className="flex gap-2">
               <Input
@@ -204,6 +213,20 @@ export function UsuariosPage() {
     }
   }
 
+  // Quita el bloqueo por intentos fallidos.
+  async function desbloquear(u: UsuarioAdmin) {
+    setError(null);
+    try {
+      const actualizado = await api<UsuarioAdmin>(`/usuarios/${u.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ desbloquear: true }),
+      });
+      guardado(actualizado, false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo desbloquear el usuario');
+    }
+  }
+
   function guardado(u: UsuarioAdmin, cerrarFormulario = true) {
     setUsuarios((lista) => {
       const nueva = lista.some((x) => x.id === u.id) ? lista.map((x) => (x.id === u.id ? u : x)) : [...lista, u];
@@ -271,10 +294,19 @@ export function UsuariosPage() {
                   <TableCell>{u.correo}</TableCell>
                   <TableCell>{NOMBRE_ROL[u.rol]}</TableCell>
                   <TableCell>
-                    <EstadoBadge tono={u.activo ? 'verde' : 'gris'}>{u.activo ? 'Activo' : 'Inactivo'}</EstadoBadge>
+                    <div className="flex flex-wrap gap-1">
+                      <EstadoBadge tono={u.activo ? 'verde' : 'gris'}>{u.activo ? 'Activo' : 'Inactivo'}</EstadoBadge>
+                      {estaBloqueada(u) && <EstadoBadge tono="rojo">Bloqueada</EstadoBadge>}
+                      {u.debeCambiarPassword && <EstadoBadge tono="ambar">Contraseña temporal</EstadoBadge>}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1">
+                      {estaBloqueada(u) && (
+                        <Button variant="outline" size="sm" onClick={() => void desbloquear(u)}>
+                          <LockOpen /> Desbloquear
+                        </Button>
+                      )}
                       <Button variant="outline" size="sm" onClick={() => setFormulario(u)}>
                         <Pencil /> Editar
                       </Button>

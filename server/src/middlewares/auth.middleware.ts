@@ -22,11 +22,16 @@ export async function autenticar(req: Request, _res: Response, next: NextFunctio
   // Se consulta el usuario para rechazar cuentas desactivadas y usar el rol actual.
   const usuario = await prisma.usuario.findUnique({
     where: { id: datos.id },
-    select: { id: true, rol: true, activo: true },
+    select: { id: true, rol: true, activo: true, debeCambiarPassword: true },
   });
 
   if (!usuario || !usuario.activo) {
     throw new HttpError(401, 'La cuenta no está activa');
+  }
+
+  // Con contraseña temporal solo se permite cambiarla (rutas /api/auth).
+  if (usuario.debeCambiarPassword && !req.originalUrl.startsWith('/api/auth/')) {
+    throw new HttpError(403, 'Debes cambiar tu contraseña temporal antes de continuar');
   }
 
   req.usuario = { id: usuario.id, rol: usuario.rol };

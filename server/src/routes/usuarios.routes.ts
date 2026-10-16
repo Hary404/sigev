@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { autenticar, autorizar } from '../middlewares/auth.middleware.js';
 import { HttpError } from '../middlewares/error.middleware.js';
+import { registrarAuditoria } from '../utils/auditoria.js';
 import { validar } from '../utils/validacion.js';
 
 export const usuariosRouter = Router();
@@ -21,6 +22,8 @@ const camposPublicos = {
   identificacion: true,
   cargo: true,
   dependencia: true,
+  bloqueadoHasta: true,
+  debeCambiarPassword: true,
   creadoEn: true,
 } as const;
 
@@ -50,6 +53,7 @@ const editarSchema = z
     rol: rolSchema.optional(),
     activo: z.boolean().optional(),
     password: passwordSchema.optional(),
+    desbloquear: z.literal(true).optional(), // quita el bloqueo por intentos fallidos
     ...perfilSchema,
   })
   .refine((datos) => Object.keys(datos).length > 0, 'Debe enviar al menos un campo para modificar');
@@ -81,10 +85,17 @@ usuariosRouter.post('/', async (req, res) => {
       identificacion: datos.identificacion || null,
       cargo: datos.cargo || null,
       dependencia: datos.dependencia || null,
+      debeCambiarPassword: true, // la contraseña que asigna el administrador es temporal
     },
     select: camposPublicos,
   });
 
+  await registrarAuditoria(req, {
+    accion: 'USUARIO_CREADO',
+    entidad: 'Usuario',
+    entidadId: usuario.id,
+    detalle: `${usuario.nombre} (${usuario.correo}) · ${usuario.rol}`,
+  });
   res.status(201).json(usuario);
 });
 
@@ -125,15 +136,32 @@ usuariosRouter.patch('/:id', async (req, res) => {
     }
   }
 
-  const { password, ...resto } = datos;
+  const { password, desbloquear, ...resto } = datos;
   const usuario = await prisma.usuario.update({
     where: { id },
     data: {
       ...resto,
-      ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {}),
+      // Contraseña restablecida por el administrador: es temporal y además quita el bloqueo.
+      ...(password
+        ? { passwordHash: await bcrypt.hash(password, 10), debeCambiarPassword: true, intentosFallidos: 0, bloqueadoHasta: null }
+        : {}),
+      ...(desbloquear ? { intentosFallidos: 0, bloqueadoHasta: null } : {}),
     },
     select: camposPublicos,
   });
+
+  // Bitácora: un evento por cada tipo de cambio.
+  const quien = `${usuario.nombre} (${usuario.correo})`;
+  const evento = (accion: Parameters<typeof registrarAuditoria>[1]['accion'], detalle = quien) =>
+    registrarAuditoria(req, { accion, entidad: 'Usuario', entidadId: id, detalle });
+  if (datos.activo === false && existente.activo) await evento('USUARIO_DESACTIVADO');
+  if (datos.activo === true && !existente.activo) await evento('USUARIO_ACTIVADO');
+  if (password) await evento('PASSWORD_RESTABLECIDA');
+  if (desbloquear) await evento('USUARIO_DESBLOQUEADO');
+  const cambios = Object.keys(resto).filter(
+    (k) => k !== 'activo' && resto[k as keyof typeof resto] !== existente[k as keyof typeof existente],
+  );
+  if (cambios.length > 0) await evento('USUARIO_EDITADO', `${quien} · cambió: ${cambios.join(', ')}`);
 
   res.json(usuario);
 });
