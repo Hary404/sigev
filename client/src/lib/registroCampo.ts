@@ -4,7 +4,6 @@ import { encolar, enviar, hayPendientes, sincronizar, type Operacion, type TipoO
 import type {
   CategoriaObservacion,
   Compromiso,
-  EstadoGeneral,
   Evidencia,
   Importancia,
   Observacion,
@@ -13,14 +12,24 @@ import type {
 } from '@/types';
 
 // Datos del formulario de ejecución (HU-08).
-export interface DatosRegistro {
-  latitud: number | null;
-  longitud: number | null;
-  participantes: string | null;
-  avanceObservado: number | null;
-  estadoGeneral: EstadoGeneral | null;
-  conclusion: string | null;
-}
+export type DatosRegistro = Pick<
+  VisitaDetalle,
+  | 'latitud'
+  | 'longitud'
+  | 'avanceObservado'
+  | 'estadoGeneral'
+  | 'conclusion'
+  | 'asistentes'
+  | 'actividades'
+  | 'verificaciones'
+  | 'equiposUtilizados'
+  | 'identificacionEtnica'
+  | 'situacionEncontrada'
+  | 'ordenPublico'
+  | 'recomendaciones'
+  | 'solucionesInstaladas'
+  | 'solucionesVerificadas'
+>;
 
 export interface NuevaObservacion {
   descripcion: string;
@@ -155,6 +164,7 @@ export async function registrar(visita: VisitaDetalle, accion: Accion): Promise<
   const { sufijo, metodo } = RUTA[accion.tipo];
   const operacion: Operacion = {
     id: crypto.randomUUID(), // RN-11
+    usuarioId: visita.tecnico.id,
     tipo: accion.tipo,
     visitaId: visita.id,
     visitaCodigo: visita.codigo,

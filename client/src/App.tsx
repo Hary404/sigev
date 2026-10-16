@@ -12,6 +12,7 @@ import { VisitaDetallePage } from './pages/VisitaDetallePage';
 import { ProyectoDetallePage } from './pages/ProyectoDetallePage';
 import { PanelCoordinadorPage } from './pages/PanelCoordinadorPage';
 import { SincronizacionPage } from './pages/SincronizacionPage';
+import { InformeVisitaPage } from './pages/InformeVisitaPage';
 
 // Envía a cada usuario a la página inicial de su rol.
 function RedireccionInicio() {
@@ -26,6 +27,11 @@ export default function App() {
 
       {/* Todo lo de aquí adentro exige sesión iniciada */}
       <Route element={<RutaProtegida />}>
+        {/* Informe de comisión: página aparte (sin menú) para imprimir o guardar como PDF */}
+        <Route element={<RutaProtegida roles={['COORDINADOR', 'TECNICO']} />}>
+          <Route path="visitas/:id/informe" element={<InformeVisitaPage />} />
+        </Route>
+
         <Route element={<Layout />}>
           <Route index element={<RedireccionInicio />} />
 

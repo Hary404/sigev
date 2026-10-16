@@ -83,7 +83,9 @@ const detalle = {
   ...resumen,
   // En el detalle también van las coordenadas del proyecto (ubicación de referencia, HU-07)
   proyecto: { select: { ...resumen.proyecto.select, latitud: true, longitud: true } },
-  coordinador: { select: { id: true, nombre: true } },
+  // Datos del técnico y del coordinador que van en el informe de comisión (formato IPSE-TH-F74)
+  tecnico: { select: { id: true, nombre: true, identificacion: true, cargo: true, dependencia: true } },
+  coordinador: { select: { id: true, nombre: true, cargo: true } },
   observaciones: { orderBy: { creadoEn: 'asc' } },
   compromisos: { orderBy: { fechaLimite: 'asc' }, include: conSeguimientos },
   evidencias: { orderBy: { fechaCaptura: 'asc' } },
@@ -219,6 +221,16 @@ visitasRouter.patch('/:id', autorizar('COORDINADOR'), async (req, res) => {
 
 const ESTADOS_GENERALES = ['SIN_NOVEDADES', 'CON_NOVEDADES', 'CRITICO'] as const;
 
+const textoOpcional = (max: number) => z.string().trim().max(max).nullable().optional();
+const cantidadOpcional = z.number().int().min(0).max(100000).nullable().optional();
+
+// Personas que acompañaron la visita (tabla de asistentes del informe de comisión).
+const asistenteSchema = z.object({
+  nombre: z.string().trim().min(2).max(100),
+  cargo: z.string().trim().max(100),
+  entidad: z.string().trim().max(100),
+});
+
 // Datos que el técnico diligencia en campo. Todos son opcionales mientras sea un borrador.
 const registroSchema = z.object({
   latitud: z.number().min(-90).max(90).nullable().optional(),
@@ -227,7 +239,26 @@ const registroSchema = z.object({
   avanceObservado: z.number().int().min(0).max(100).nullable().optional(),
   estadoGeneral: z.enum(ESTADOS_GENERALES).nullable().optional(),
   conclusion: z.string().trim().max(3000).nullable().optional(),
+  // Campos del informe de comisión (formato IPSE-TH-F74)
+  asistentes: z.array(asistenteSchema).max(30).optional(),
+  actividades: textoOpcional(5000),
+  verificaciones: z.array(z.string().trim().min(1).max(150)).max(20).optional(),
+  equiposUtilizados: textoOpcional(500),
+  identificacionEtnica: textoOpcional(100),
+  situacionEncontrada: textoOpcional(2000),
+  ordenPublico: textoOpcional(500),
+  recomendaciones: textoOpcional(3000),
+  solucionesInstaladas: cantidadOpcional,
+  solucionesVerificadas: cantidadOpcional,
 });
+
+// Las soluciones verificadas (muestreo) no pueden ser más que las instaladas.
+function revisarMuestreo(final: { solucionesInstaladas: number | null; solucionesVerificadas: number | null }) {
+  const { solucionesInstaladas: instaladas, solucionesVerificadas: verificadas } = final;
+  if (instaladas !== null && verificadas !== null && verificadas > instaladas) {
+    throw new HttpError(400, 'Las soluciones verificadas no pueden ser más que las instaladas');
+  }
+}
 
 // Al finalizar puede llegar la hora real de cierre, registrada en el dispositivo sin conexión.
 const finalizarSchema = registroSchema.extend({ horaFin: z.iso.datetime().optional() });
@@ -261,6 +292,7 @@ visitasRouter.patch('/:id/registro', autorizar('TECNICO'), idempotente('Visita',
   const datos = validar(registroSchema, req.body);
   const actual = await visitaPropia(id, req.usuario!.id);
   exigirEnCurso(actual.estado);
+  revisarMuestreo({ ...actual, ...datos });
 
   const visita = await prisma.visita.update({ where: { id }, data: datos, include: detalle });
   res.json(visita);
@@ -273,14 +305,19 @@ visitasRouter.post('/:id/finalizar', autorizar('TECNICO'), idempotente('Visita',
   const actual = await visitaPropia(id, req.usuario!.id);
   exigirEnCurso(actual.estado);
 
-  // RN: una visita no se finaliza sin estado general ni conclusión.
+  // RN-04: solo se finaliza con fecha de ejecución (hora de inicio), objetivo, estado general y conclusión.
   const final = { ...actual, ...datos };
   const faltan: string[] = [];
+  if (!final.horaInicio) faltan.push('fecha de ejecución');
+  if (!final.objetivo?.trim()) faltan.push('objetivo');
   if (!final.estadoGeneral) faltan.push('estado general');
   if (!final.conclusion?.trim()) faltan.push('conclusión');
+  // El informe de comisión exige el relato de las actividades realizadas.
+  if (!final.actividades?.trim()) faltan.push('actividades realizadas');
   if (faltan.length > 0) {
-    throw new HttpError(400, `Para finalizar la visita falta: ${faltan.join(' y ')}`);
+    throw new HttpError(400, `Para finalizar la visita falta: ${faltan.join(', ')}`);
   }
+  revisarMuestreo(final);
 
   const visita = await prisma.visita.update({
     where: { id },

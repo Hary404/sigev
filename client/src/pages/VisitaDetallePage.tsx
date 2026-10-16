@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ClipboardList,
   ExternalLink,
+  FileText,
   HardHat,
   Play,
   MapPin,
@@ -35,6 +36,7 @@ import {
   TONO_ESTADO_VISITA,
 } from '@/lib/estados';
 import { fechaHoraCaptura, fechaLarga, formatoFecha, hoyLocal, horaCorta } from '@/lib/fechas';
+import { fechaLegalizacion } from '@/lib/festivos';
 import {
   NOMBRE_ESTADO_GENERAL,
   NOMBRE_ESTADO_VISITA,
@@ -146,6 +148,9 @@ export function VisitaDetallePage() {
   // El coordinador hace seguimiento cuando el técnico ya entregó el registro (HU-16).
   const esCoordinador = usuario?.rol === 'COORDINADOR';
   const puedeGestionar = esCoordinador && (visita.estado === 'REGISTRADA' || visita.estado === 'REVISADA');
+  // Informe de comisión (formato IPSE-TH-F74): disponible cuando el registro está terminado.
+  const conInforme = visita.estado === 'REGISTRADA' || visita.estado === 'REVISADA';
+  const legalizacion = fechaLegalizacion(visita.horaFin);
 
   return (
     <>
@@ -159,10 +164,28 @@ export function VisitaDetallePage() {
               {NOMBRE_TIPO_VISITA[visita.tipo]} · {fechaLarga(visita.fechaProgramada)}
             </p>
           </div>
-          <EstadoBadge tono={TONO_ESTADO_VISITA[visita.estado]} className="px-3 py-1 text-sm">
-            {NOMBRE_ESTADO_VISITA[visita.estado]}
-          </EstadoBadge>
+          <div className="flex flex-wrap items-center gap-2">
+            {conInforme && (
+              <Button variant="outline" asChild>
+                <Link to={`/visitas/${visita.id}/informe`}>
+                  <FileText /> Informe de comisión
+                </Link>
+              </Button>
+            )}
+            <EstadoBadge tono={TONO_ESTADO_VISITA[visita.estado]} className="px-3 py-1 text-sm">
+              {NOMBRE_ESTADO_VISITA[visita.estado]}
+            </EstadoBadge>
+          </div>
         </div>
+        {conInforme && legalizacion && (
+          <p className="text-sm text-muted-foreground">
+            Legalizar el informe a más tardar el{' '}
+            <span className={legalizacion < hoyLocal() ? 'font-medium text-destructive' : 'font-medium text-foreground'}>
+              {fechaLarga(legalizacion)}
+            </span>{' '}
+            (3 días hábiles después de la visita).
+          </p>
+        )}
       </div>
 
       {/* Revisión del coordinador (HU-15) */}
@@ -237,8 +260,18 @@ export function VisitaDetallePage() {
                     {' a '}
                     {visita.horaFin ? horaCorta(visita.horaFin) : 'en curso'}
                   </Dato>
-                  <Dato icono={UserRound} etiqueta="Participantes">
-                    {visita.participantes ?? '—'}
+                  <Dato icono={UserRound} etiqueta="Asistentes">
+                    {(visita.asistentes ?? []).length > 0
+                      ? (visita.asistentes ?? []).map((a, i) => (
+                          <span key={i} className="block">
+                            {a.nombre}
+                            <span className="text-muted-foreground">
+                              {[a.cargo, a.entidad].filter(Boolean).length > 0 &&
+                                ` · ${[a.cargo, a.entidad].filter(Boolean).join(', ')}`}
+                            </span>
+                          </span>
+                        ))
+                      : (visita.participantes ?? '—')}
                   </Dato>
                   <Dato icono={Navigation} etiqueta="Ubicación registrada">
                     {visita.latitud !== null && visita.longitud !== null
@@ -265,10 +298,47 @@ export function VisitaDetallePage() {
                       </div>
                     </div>
                   )}
+                  {visita.actividades && (
+                    <div className="sm:col-span-2">
+                      <p className="text-xs text-muted-foreground">Actividades realizadas</p>
+                      <p className="mt-1 text-sm leading-relaxed whitespace-pre-line">{visita.actividades}</p>
+                    </div>
+                  )}
+                  {(visita.verificaciones ?? []).length > 0 && (
+                    <div className="sm:col-span-2">
+                      <p className="text-xs text-muted-foreground">Verificaciones realizadas</p>
+                      <ul className="mt-1 list-disc pl-5 text-sm">
+                        {(visita.verificaciones ?? []).map((v) => (
+                          <li key={v}>{v}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {visita.solucionesVerificadas !== null && (
+                    <Dato icono={ClipboardList} etiqueta="Muestreo">
+                      {visita.solucionesVerificadas} verificadas
+                      {visita.solucionesInstaladas !== null && ` de ${visita.solucionesInstaladas} instaladas`}
+                    </Dato>
+                  )}
+                  {(visita.situacionEncontrada || visita.ordenPublico || visita.equiposUtilizados || visita.identificacionEtnica) && (
+                    <div className="grid gap-2 text-sm sm:col-span-2">
+                      <p className="text-xs text-muted-foreground">Caracterización</p>
+                      {visita.situacionEncontrada && <p>Situación encontrada: {visita.situacionEncontrada}</p>}
+                      {visita.ordenPublico && <p>Orden público: {visita.ordenPublico}</p>}
+                      {visita.equiposUtilizados && <p>Equipos utilizados: {visita.equiposUtilizados}</p>}
+                      {visita.identificacionEtnica && <p>Identificación étnica: {visita.identificacionEtnica}</p>}
+                    </div>
+                  )}
                   {visita.conclusion && (
                     <div className="sm:col-span-2">
-                      <p className="text-xs text-muted-foreground">Conclusión</p>
+                      <p className="text-xs text-muted-foreground">Conclusiones</p>
                       <p className="mt-1 text-sm leading-relaxed">{visita.conclusion}</p>
+                    </div>
+                  )}
+                  {visita.recomendaciones && (
+                    <div className="sm:col-span-2">
+                      <p className="text-xs text-muted-foreground">Recomendaciones (acción de mejora)</p>
+                      <p className="mt-1 text-sm leading-relaxed">{visita.recomendaciones}</p>
                     </div>
                   )}
                 </div>

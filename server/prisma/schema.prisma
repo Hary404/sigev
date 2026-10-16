@@ -89,6 +89,10 @@ model Usuario {
   passwordHash String
   rol          Rol
   activo       Boolean  @default(true)
+  // Datos que pide el informe de comisión (formato IPSE-TH-F74)
+  identificacion String?
+  cargo          String? // cargo o número de contrato
+  dependencia    String?
   creadoEn     DateTime @default(now())
 
   visitasEjecutadas  Visita[]        @relation("TecnicoVisita")
@@ -130,10 +134,22 @@ model Visita {
   horaFin         DateTime?
   latitud         Float?
   longitud        Float?
-  participantes   String?
+  participantes   String? // texto libre de versiones anteriores; ahora se usa "asistentes"
   avanceObservado Int?
   estadoGeneral   EstadoGeneral?
   conclusion      String?
+
+  // Informe de comisión (formato IPSE-TH-F74)
+  asistentes            Json     @default("[]") // [{ nombre, cargo, entidad }]
+  actividades           String?
+  verificaciones        String[] @default([])
+  equiposUtilizados     String?
+  identificacionEtnica  String?
+  situacionEncontrada   String?
+  ordenPublico          String?
+  recomendaciones       String?
+  solucionesInstaladas  Int?
+  solucionesVerificadas Int?
   estado          EstadoVisita   @default(PROGRAMADA)
   revisadaEn      DateTime?
   creadoEn        DateTime       @default(now())

@@ -184,9 +184,40 @@ export interface Evidencia {
 }
 
 // Lo que devuelve GET /api/visitas/:id
-export interface VisitaDetalle extends Omit<VisitaResumen, 'proyecto'> {
+// ---------- Informe de comisión (formato IPSE-TH-F74) ----------
+
+// Una persona que acompañó la visita (tabla de asistentes del informe).
+export interface Asistente {
+  nombre: string;
+  cargo: string;
+  entidad: string;
+}
+
+// Verificaciones que se repiten en los informes de visita técnica a soluciones energéticas.
+export const VERIFICACIONES = [
+  'Materiales según especificaciones técnicas del contrato',
+  'Cantidades de obra contratadas frente a ejecutadas',
+  'Distribución interna de salidas y tomacorrientes',
+  'Sistema de puesta a tierra',
+  'Dados y mástiles de paneles (orientación según la trayectoria del sol)',
+  'Gabinetes: controladores, inversores, medida y baterías',
+  'Medición de voltajes de paneles, baterías y tomacorrientes',
+  'Manuales de buen uso entregados a los usuarios',
+] as const;
+
+// Sugerencias para el campo "Identificación étnica" (se puede escribir otra).
+export const IDENTIFICACIONES_ETNICAS = ['N/A', 'Indígena', 'Afrodescendiente', 'Raizal', 'Palenquero', 'Rrom', 'Campesina'];
+
+export interface VisitaDetalle extends Omit<VisitaResumen, 'proyecto' | 'tecnico'> {
   proyecto: VisitaResumen['proyecto'] & { latitud: number | null; longitud: number | null };
-  coordinador: { id: string; nombre: string };
+  tecnico: {
+    id: string;
+    nombre: string;
+    identificacion: string | null;
+    cargo: string | null;
+    dependencia: string | null;
+  };
+  coordinador: { id: string; nombre: string; cargo: string | null };
   horaInicio: string | null;
   horaFin: string | null;
   latitud: number | null;
@@ -195,6 +226,16 @@ export interface VisitaDetalle extends Omit<VisitaResumen, 'proyecto'> {
   avanceObservado: number | null;
   estadoGeneral: EstadoGeneral | null;
   conclusion: string | null;
+  asistentes: Asistente[];
+  actividades: string | null;
+  verificaciones: string[];
+  equiposUtilizados: string | null;
+  identificacionEtnica: string | null;
+  situacionEncontrada: string | null;
+  ordenPublico: string | null;
+  recomendaciones: string | null;
+  solucionesInstaladas: number | null;
+  solucionesVerificadas: number | null;
   revisadaEn: string | null;
   observaciones: Observacion[];
   compromisos: Compromiso[];

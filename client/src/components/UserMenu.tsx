@@ -11,13 +11,30 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/hooks/useAuth';
+import { useCola } from '@/hooks/useCola';
 import { iniciales } from '@/lib/texto';
 import { NOMBRE_ROL } from '@/types';
 
 export function UserMenu() {
   const { usuario, cerrarSesion } = useAuth();
   const navigate = useNavigate();
+  const { pendientes, errores } = useCola();
   if (!usuario) return null;
+
+  function salir() {
+    // Los registros sin enviar no se borran: quedan en el dispositivo hasta que este usuario vuelva a entrar.
+    const sinEnviar = pendientes + errores;
+    if (
+      sinEnviar > 0 &&
+      !window.confirm(
+        `Tienes ${sinEnviar} registro(s) sin sincronizar. Quedarán guardados en este dispositivo y se enviarán cuando vuelvas a iniciar sesión. ¿Cerrar sesión de todos modos?`,
+      )
+    ) {
+      return;
+    }
+    cerrarSesion();
+    navigate('/login', { replace: true });
+  }
 
   return (
     <DropdownMenu>
@@ -41,12 +58,7 @@ export function UserMenu() {
           <span className="text-xs font-normal text-muted-foreground">{usuario.correo}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onSelect={() => {
-            cerrarSesion();
-            navigate('/login', { replace: true });
-          }}
-        >
+        <DropdownMenuItem onSelect={salir}>
           <LogOut /> Cerrar sesión
         </DropdownMenuItem>
       </DropdownMenuContent>

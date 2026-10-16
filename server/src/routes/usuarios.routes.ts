@@ -18,8 +18,18 @@ const camposPublicos = {
   correo: true,
   rol: true,
   activo: true,
+  identificacion: true,
+  cargo: true,
+  dependencia: true,
   creadoEn: true,
 } as const;
+
+// Datos para el informe de comisión (formato IPSE-TH-F74). Son opcionales.
+const perfilSchema = {
+  identificacion: z.string().trim().max(20).nullable().optional(),
+  cargo: z.string().trim().max(100).nullable().optional(),
+  dependencia: z.string().trim().max(100).nullable().optional(),
+};
 
 const rolSchema = z.enum(['ADMINISTRADOR', 'COORDINADOR', 'TECNICO']);
 // bcrypt solo usa los primeros 72 bytes de la contraseña.
@@ -30,6 +40,7 @@ const crearSchema = z.object({
   correo: z.string().trim().toLowerCase().pipe(z.email()),
   rol: rolSchema,
   password: passwordSchema,
+  ...perfilSchema,
 });
 
 const editarSchema = z
@@ -39,6 +50,7 @@ const editarSchema = z
     rol: rolSchema.optional(),
     activo: z.boolean().optional(),
     password: passwordSchema.optional(),
+    ...perfilSchema,
   })
   .refine((datos) => Object.keys(datos).length > 0, 'Debe enviar al menos un campo para modificar');
 
@@ -66,6 +78,9 @@ usuariosRouter.post('/', async (req, res) => {
       correo: datos.correo,
       rol: datos.rol,
       passwordHash: await bcrypt.hash(datos.password, 10),
+      identificacion: datos.identificacion || null,
+      cargo: datos.cargo || null,
+      dependencia: datos.dependencia || null,
     },
     select: camposPublicos,
   });
@@ -88,7 +103,22 @@ usuariosRouter.patch('/:id', async (req, res) => {
     throw new HttpError(404, 'Usuario no encontrado');
   }
 
-    if (datos.correo && datos.correo !== existente.correo) {
+  // Un técnico con visitas sin terminar no se puede desactivar ni cambiar de rol: se quedarían sin responsable (RN-01).
+  const dejaDeSerTecnico =
+    existente.rol === 'TECNICO' && (datos.activo === false || (datos.rol !== undefined && datos.rol !== 'TECNICO'));
+  if (dejaDeSerTecnico) {
+    const sinTerminar = await prisma.visita.count({
+      where: { tecnicoId: id, estado: { in: ['PROGRAMADA', 'EN_CURSO', 'PENDIENTE_SINCRONIZACION'] } },
+    });
+    if (sinTerminar > 0) {
+      throw new HttpError(
+        409,
+        `Este técnico tiene ${sinTerminar} visita(s) programada(s) o en curso. Reasigna las programadas y espera a que termine las que están en curso.`,
+      );
+    }
+  }
+
+  if (datos.correo && datos.correo !== existente.correo) {
     const repetido = await prisma.usuario.findUnique({ where: { correo: datos.correo } });
     if (repetido) {
       throw new HttpError(409, 'Ya existe un usuario con ese correo');

@@ -21,6 +21,8 @@ const MAX_BYTES_FOTO = 3 * 1024 * 1024; // 3 MB; el cliente ya las comprime ante
 
 // ---------- Observaciones ----------
 
+// RN-05: descripción e importancia (baja, media o alta) son obligatorias; el estado nace como ABIERTA
+// (valor por defecto en la base de datos) y solo lo cambia el coordinador en el seguimiento (HU-16).
 const observacionSchema = z.object({
   descripcion: z.string().trim().min(5).max(1000),
   categoria: z.enum(['EQUIPOS', 'SEGURIDAD', 'INFRAESTRUCTURA', 'AMBIENTAL', 'SOCIAL', 'OTRA']),

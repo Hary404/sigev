@@ -20,6 +20,9 @@ import { NOMBRE_ROL, type Rol, type Usuario } from '@/types';
 interface UsuarioAdmin extends Usuario {
   activo: boolean;
   creadoEn: string;
+  identificacion: string | null;
+  cargo: string | null;
+  dependencia: string | null;
 }
 
 const ROLES: Rol[] = ['ADMINISTRADOR', 'COORDINADOR', 'TECNICO'];
@@ -37,6 +40,10 @@ function UsuarioForm({ usuario, esYo, onGuardado, onCancelar }: FormProps) {
   const [correo, setCorreo] = useState(usuario?.correo ?? '');
   const [rol, setRol] = useState<Rol>(usuario?.rol ?? 'TECNICO');
   const [password, setPassword] = useState('');
+  // Datos que aparecen en el informe de comisión (formato IPSE-TH-F74)
+  const [identificacion, setIdentificacion] = useState(usuario?.identificacion ?? '');
+  const [cargo, setCargo] = useState(usuario?.cargo ?? '');
+  const [dependencia, setDependencia] = useState(usuario?.dependencia ?? '');
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -51,15 +58,20 @@ function UsuarioForm({ usuario, esYo, onGuardado, onCancelar }: FormProps) {
     setError(null);
     setEnviando(true);
     try {
+      const perfil = {
+        identificacion: identificacion.trim() || null,
+        cargo: cargo.trim() || null,
+        dependencia: dependencia.trim() || null,
+      };
       const guardado = usuario
         ? await api<UsuarioAdmin>(`/usuarios/${usuario.id}`, {
             method: 'PATCH',
             // La contraseña solo se envía si se escribió una nueva.
-            body: JSON.stringify({ nombre, correo, rol, ...(password ? { password } : {}) }),
+            body: JSON.stringify({ nombre, correo, rol, ...perfil, ...(password ? { password } : {}) }),
           })
         : await api<UsuarioAdmin>('/usuarios', {
             method: 'POST',
-            body: JSON.stringify({ nombre, correo, rol, password }),
+            body: JSON.stringify({ nombre, correo, rol, password, ...perfil }),
           });
       onGuardado(guardado);
     } catch (err) {
@@ -118,6 +130,30 @@ function UsuarioForm({ usuario, esYo, onGuardado, onCancelar }: FormProps) {
                 <KeyRound /> Generar
               </Button>
             </div>
+          </Campo>
+          <Campo etiqueta="No. de identificación" opcional>
+            <Input maxLength={20} value={identificacion} onChange={(e) => setIdentificacion(e.target.value)} />
+          </Campo>
+          <Campo etiqueta="Cargo o número de contrato" opcional>
+            <Input
+              maxLength={100}
+              value={cargo}
+              onChange={(e) => setCargo(e.target.value)}
+              placeholder="Contratista / 102-2026"
+            />
+          </Campo>
+          <Campo
+            etiqueta="Dependencia"
+            opcional
+            className="sm:col-span-2"
+            ayuda="Estos tres datos aparecen en el informe de comisión de cada visita."
+          >
+            <Input
+              maxLength={100}
+              value={dependencia}
+              onChange={(e) => setDependencia(e.target.value)}
+              placeholder="Subdirección de Contratos y Seguimiento"
+            />
           </Campo>
           {error && (
             <div className="sm:col-span-2">

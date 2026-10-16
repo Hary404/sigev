@@ -1,5 +1,6 @@
 import { ApiError, api, esErrorDeConexion } from '@/lib/api';
 import { borrarOperacion, guardarOperacion, leerOperaciones } from '@/lib/almacen';
+import { usuarioGuardado } from '@/lib/sesion';
 
 // Cola de sincronización (HU-12, HU-13, RN-11).
 // Lo que el técnico registra sin conexión se guarda aquí y se envía al servidor, en orden,
@@ -10,6 +11,7 @@ export type EstadoOperacion = 'PENDIENTE' | 'ERROR' | 'SINCRONIZADA';
 
 export interface Operacion {
   id: string; // UUID creado en el dispositivo (RN-11)
+  usuarioId: string; // técnico que hizo el registro: solo se envía con su sesión
   tipo: TipoOperacion;
   visitaId: string;
   visitaCodigo: string;
@@ -27,14 +29,21 @@ export interface Operacion {
 export const EVENTO_COLA = 'sigev:cola';
 const avisar = () => window.dispatchEvent(new Event(EVENTO_COLA));
 
-// La cola en orden de llegada: primero lo más antiguo (por ejemplo, "iniciar" antes que "finalizar").
+// Si en el dispositivo entra otra persona, no ve ni envía los registros del técnico anterior:
+// esos esperan a que él vuelva a iniciar sesión.
+function delUsuarioActual(operacion: Operacion): boolean {
+  const actual = usuarioGuardado.obtener()?.id;
+  return actual !== undefined && (!operacion.usuarioId || operacion.usuarioId === actual);
+}
+
+// La cola del usuario actual en orden de llegada: primero lo más antiguo (por ejemplo, "iniciar" antes que "finalizar").
 export async function operacionesEnOrden(): Promise<Operacion[]> {
-  const todas = await leerOperaciones<Operacion>();
+  const todas = (await leerOperaciones<Operacion>()).filter(delUsuarioActual);
   return todas.sort((a, b) => a.creadaEn.localeCompare(b.creadaEn));
 }
 
 export async function hayPendientes(): Promise<boolean> {
-  return (await leerOperaciones<Operacion>()).some((o) => o.estado === 'PENDIENTE');
+  return (await operacionesEnOrden()).some((o) => o.estado === 'PENDIENTE');
 }
 
 // Agrega una operación nueva a la cola.
@@ -111,7 +120,7 @@ async function ejecutarSincronizacion() {
 
 // Resumen para mostrar en pantalla.
 export async function resumenCola() {
-  const operaciones = await leerOperaciones<Operacion>();
+  const operaciones = await operacionesEnOrden();
   return {
     pendientes: operaciones.filter((o) => o.estado === 'PENDIENTE').length,
     errores: operaciones.filter((o) => o.estado === 'ERROR').length,
@@ -122,7 +131,7 @@ export async function resumenCola() {
 
 // HU-14: vuelve a poner en cola una operación con error y la intenta enviar de nuevo.
 export async function reintentar(id: string): Promise<void> {
-  const operacion = (await leerOperaciones<Operacion>()).find((o) => o.id === id);
+  const operacion = (await operacionesEnOrden()).find((o) => o.id === id);
   if (!operacion) return;
   await guardarOperacion({ ...operacion, estado: 'PENDIENTE', error: null });
   avisar();
@@ -137,7 +146,7 @@ export async function descartar(id: string): Promise<void> {
 
 // Borra del historial las operaciones que ya llegaron al servidor.
 export async function limpiarSincronizadas(): Promise<void> {
-  for (const operacion of await leerOperaciones<Operacion>()) {
+  for (const operacion of await operacionesEnOrden()) {
     if (operacion.estado === 'SINCRONIZADA') await borrarOperacion(operacion.id);
   }
   avisar();
