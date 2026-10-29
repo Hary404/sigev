@@ -2,6 +2,7 @@ import dotenv from 'dotenv';
 import bcrypt from 'bcryptjs';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
+import { datosMasivos } from './seed-masivo.js';
 
 dotenv.config({ quiet: true });
 
@@ -28,7 +29,7 @@ async function main() {
   console.log('Creando usuarios...');
   const passwordHash = await bcrypt.hash(CLAVE_DEMO, 10);
 
-  await prisma.usuario.create({
+  const admin = await prisma.usuario.create({
     data: { nombre: 'Administrador SIGEV', correo: 'admin@sigev.test', passwordHash, rol: 'ADMINISTRADOR' },
   });
   const coordinadora = await prisma.usuario.create({
@@ -205,6 +206,7 @@ async function main() {
   });
 
   await datosDePrueba({ coordinadora, luis, jorge, andres, pry009, pry014, pry022 });
+  await datosMasivos(prisma, { passwordHash, admin, coordinadora, tecnicosBase: [luis, jorge, andres] });
 
   console.log('\nDatos simulados creados.');
   console.log(`   Usuarios de prueba (contraseña para todos: ${CLAVE_DEMO}):`);
@@ -213,6 +215,8 @@ async function main() {
   console.log('   - lmoreno@sigev.test      (Técnico)');
   console.log('   - jrojas@sigev.test       (Técnico)');
   console.log('   - acastro@sigev.test      (Técnico)');
+  console.log('   - cmendoza@sigev.test     (Coordinador)');
+  console.log('   - druiz, cherrera, nvargas, smunoz, ymosquera, fcuero @sigev.test (Técnicos)');
 }
 
 main()
