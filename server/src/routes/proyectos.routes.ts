@@ -24,6 +24,8 @@ const baseSchema = z.object({
   descripcion: z.string().trim().max(1000).nullable().optional(),
   departamento: z.string().trim().min(2).max(60),
   municipio: z.string().trim().min(2).max(60),
+  centroPoblado: z.string().trim().max(120).nullable().optional(),
+  codigoDivipola: z.string().regex(/^\d{5}(\d{3})?$/, 'Código DIVIPOLA inválido').nullable().optional(),
   latitud: z.number().min(-90).max(90).nullable().optional(),
   longitud: z.number().min(-180).max(180).nullable().optional(),
   estado: estadoSchema,

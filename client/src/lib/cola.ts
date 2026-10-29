@@ -1,5 +1,6 @@
 import { ApiError, api, esErrorDeConexion } from '@/lib/api';
 import { borrarOperacion, guardarOperacion, leerOperaciones } from '@/lib/almacen';
+import { avisar as avisos } from '@/lib/avisos';
 import { usuarioGuardado } from '@/lib/sesion';
 
 // Cola de sincronización (HU-12, HU-13, RN-11).
@@ -90,31 +91,44 @@ async function ejecutarSincronizacion() {
   if (pendientes.length === 0) return;
   sincronizando = true;
   avisar();
+  let enviadas = 0;
+  let fallidas = 0;
 
-  for (const operacion of pendientes) {
-    try {
-      await enviar(operacion);
-      // HU-13, CA2: el servidor confirmó → "Sincronizada"
-      await guardarOperacion({
-        ...operacion,
-        estado: 'SINCRONIZADA',
-        intentos: operacion.intentos + 1,
-        error: null,
-        sincronizadaEn: new Date().toISOString(),
-      });
-      ultimaSincronizacion = new Date().toISOString();
-    } catch (err) {
-      // Sin señal, o sesión vencida (401): se deja pendiente y se intenta más tarde.
-      if (esErrorDeConexion(err) || (err instanceof ApiError && err.status === 401)) return;
-      // HU-13, CA4: el servidor la rechazó → "Error", con la descripción del problema.
-      await guardarOperacion({
-        ...operacion,
-        estado: 'ERROR',
-        intentos: operacion.intentos + 1,
-        error: err instanceof Error ? err.message : 'Error desconocido',
-      });
+  try {
+    await enviarEnOrden();
+  } finally {
+    if (enviadas > 0) avisos.exito(`${enviadas} registro(s) sincronizado(s)`, 'Ya están en el servidor.');
+    if (fallidas > 0) avisos.error(`${fallidas} registro(s) con error`, 'Revisa el motivo en Sincronización.');
+  }
+
+  async function enviarEnOrden() {
+    for (const operacion of pendientes) {
+      try {
+        await enviar(operacion);
+        // HU-13, CA2: el servidor confirmó → "Sincronizada"
+        await guardarOperacion({
+          ...operacion,
+          estado: 'SINCRONIZADA',
+          intentos: operacion.intentos + 1,
+          error: null,
+          sincronizadaEn: new Date().toISOString(),
+        });
+        enviadas++;
+        ultimaSincronizacion = new Date().toISOString();
+      } catch (err) {
+        // Sin señal, o sesión vencida (401): se deja pendiente y se intenta más tarde.
+        if (esErrorDeConexion(err) || (err instanceof ApiError && err.status === 401)) return;
+        // HU-13, CA4: el servidor la rechazó → "Error", con la descripción del problema.
+        await guardarOperacion({
+          ...operacion,
+          estado: 'ERROR',
+          intentos: operacion.intentos + 1,
+          error: err instanceof Error ? err.message : 'Error desconocido',
+        });
+        fallidas++;
+      }
+      avisar();
     }
-    avisar();
   }
 }
 

@@ -9,6 +9,8 @@ import { EstadoBadge } from '@/components/EstadoBadge';
 import { MensajeError } from '@/components/MensajeError';
 import { SelectNativo } from '@/components/SelectNativo';
 import { useEnLinea } from '@/hooks/useEnLinea';
+import { avisar, avisarRegistro } from '@/lib/avisos';
+import { confirmar } from '@/lib/confirmar';
 import { api } from '@/lib/api';
 import { formatoFecha } from '@/lib/fechas';
 import { registrar } from '@/lib/registroCampo';
@@ -146,17 +148,26 @@ export function CompromisosRegistro({ visita, fechaVisita, compromisos, observac
   const [error, setError] = useState<string | null>(null);
 
   function guardado(c: Compromiso) {
-    const lista = compromisos.some((x) => x.id === c.id) ? compromisos.map((x) => (x.id === c.id ? c : x)) : [...compromisos, c];
+    const existe = compromisos.some((x) => x.id === c.id);
+    const lista = existe ? compromisos.map((x) => (x.id === c.id ? c : x)) : [...compromisos, c];
     onCambio(lista.sort((a, b) => a.fechaLimite.localeCompare(b.fechaLimite)));
     setEditando(null);
+    avisarRegistro(existe ? 'Compromiso actualizado' : 'Compromiso agregado');
   }
 
   async function eliminar(c: Compromiso) {
-    if (!window.confirm(`¿Quitar el compromiso «${c.accion}»?`)) return;
+    const ok = await confirmar({
+      titulo: '¿Quitar este compromiso?',
+      descripcion: `«${c.accion}» se eliminará de la visita.`,
+      textoConfirmar: 'Quitar',
+      peligro: true,
+    });
+    if (!ok) return;
     setError(null);
     try {
       await api(`/visitas/${visita.id}/compromisos/${c.id}`, { method: 'DELETE' });
       onCambio(compromisos.filter((x) => x.id !== c.id));
+      avisar.exito('Compromiso quitado');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo quitar el compromiso');
     }

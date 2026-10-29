@@ -8,6 +8,9 @@ import { ALTO_MAPA, ANCHO_MAPA, COLOMBIA, proyectar } from '@/lib/mapaColombia';
 import { cn } from '@/lib/utils';
 import { NOMBRE_ESTADO_PROYECTO, type Proyecto } from '@/types';
 
+// Margen alrededor del mapa para que los círculos de los bordes (y su pulso) no se corten.
+const MARGEN = 34;
+
 interface Region {
   nombre: string;
   proyectos: Proyecto[];
@@ -53,7 +56,7 @@ export function MapaProyectos({ proyectos, region, onRegion, seleccionado, onSel
       </div>
 
       <svg
-        viewBox={`0 0 ${ANCHO_MAPA} ${ALTO_MAPA}`}
+        viewBox={`${-MARGEN} ${-MARGEN} ${ANCHO_MAPA + 2 * MARGEN} ${ALTO_MAPA + 2 * MARGEN}`}
         className="mx-auto block w-full max-w-xs px-2"
         role="group"
         aria-label="Mapa de Colombia con los proyectos por región"
@@ -104,6 +107,8 @@ export function MapaProyectos({ proyectos, region, onRegion, seleccionado, onSel
               onMouseEnter={() => setEncima(r.nombre)}
               onMouseLeave={() => setEncima(null)}
             >
+              {/* Pulso suave: indica que el punto se puede tocar */}
+              {!activa && <circle cx={r.x} cy={r.y} r={radio} className="pulso pointer-events-none fill-solar" />}
               <circle cx={r.x} cy={r.y} r={radio + 7} className="fill-solar" opacity={activa ? 0.35 : 0.18} />
               <circle
                 cx={r.x}
@@ -187,11 +192,7 @@ export function MapaProyectos({ proyectos, region, onRegion, seleccionado, onSel
             ))}
           </ul>
         </div>
-      ) : (
-        <p className="px-5 pb-4 text-xs text-sidebar-foreground/70">
-          {regiones.length} región(es) con proyectos · el número es la cantidad de proyectos.
-        </p>
-      )}
+      ) : null}
     </div>
   );
 }

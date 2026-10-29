@@ -9,6 +9,8 @@ import { MensajeError } from '@/components/MensajeError';
 import { SelectNativo } from '@/components/SelectNativo';
 import { EstadoBadge } from '@/components/EstadoBadge';
 import { useEnLinea } from '@/hooks/useEnLinea';
+import { avisar, avisarRegistro } from '@/lib/avisos';
+import { confirmar } from '@/lib/confirmar';
 import { api } from '@/lib/api';
 import { fechaHoraCaptura } from '@/lib/fechas';
 import { comprimirImagen, tamanoLegible } from '@/lib/imagenes';
@@ -94,6 +96,7 @@ export function EvidenciasRegistro({ visita, evidencias, observaciones, onCambio
       const agregada = nueva.evidencias.find((e) => !visita.evidencias.some((x) => x.id === e.id));
       if (agregada) onCambio([...evidencias, agregada]);
       setPendiente(null);
+      avisarRegistro('Foto agregada', `Llevas ${evidencias.length + 1} de ${MAX_FOTOS} fotos.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo subir la foto');
     } finally {
@@ -102,11 +105,18 @@ export function EvidenciasRegistro({ visita, evidencias, observaciones, onCambio
   }
 
   async function eliminar(e: Evidencia) {
-    if (!window.confirm('¿Quitar esta foto de la visita?')) return;
+    const ok = await confirmar({
+      titulo: '¿Quitar esta foto?',
+      descripcion: 'La foto se eliminará de la evidencia de la visita.',
+      textoConfirmar: 'Quitar foto',
+      peligro: true,
+    });
+    if (!ok) return;
     setError(null);
     try {
       await api(`/visitas/${visita.id}/evidencias/${e.id}`, { method: 'DELETE' });
       onCambio(evidencias.filter((x) => x.id !== e.id));
+      avisar.exito('Foto quitada');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo quitar la foto');
     }

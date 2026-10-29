@@ -7,6 +7,7 @@ import { Campo } from '@/components/Campo';
 import { LogoSigev } from '@/components/LogoSigev';
 import { MensajeError } from '@/components/MensajeError';
 import { useAuth } from '@/hooks/useAuth';
+import { avisar } from '@/lib/avisos';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { RUTA_INICIO, type Usuario } from '@/types';
@@ -45,6 +46,7 @@ export function CambiarPasswordPage() {
         body: JSON.stringify({ actual, nueva }),
       });
       actualizarUsuario(actualizado);
+      avisar.exito('Contraseña actualizada', 'Úsala la próxima vez que inicies sesión.');
       setListo(true);
       setActual('');
       setNueva('');

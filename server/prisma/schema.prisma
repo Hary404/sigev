@@ -116,6 +116,9 @@ model Proyecto {
   descripcion  String?
   departamento String
   municipio    String
+  // Ubicación según la DIVIPOLA del DANE (opcionales: los proyectos antiguos no los tienen)
+  centroPoblado  String? // corregimiento, inspección o caserío; vacío = cabecera municipal
+  codigoDivipola String? // código del centro poblado (8 dígitos) o del municipio (5 dígitos)
   latitud      Float?
   longitud     Float?
   estado       EstadoProyecto @default(EN_EJECUCION)
@@ -279,4 +282,41 @@ model Auditoria {
   @@index([creadoEn])
   @@index([accion])
   @@map("auditoria")
+}
+
+// ---------- División político-administrativa de Colombia (DIVIPOLA, DANE) ----------
+// Se llena con: npm run divipola (descarga los datos abiertos oficiales de datos.gov.co)
+
+model Departamento {
+  codigo     String      @id // 2 dígitos, ej. "27" Chocó
+  nombre     String
+  municipios Municipio[]
+
+  @@map("departamentos")
+}
+
+model Municipio {
+  codigo             String          @id // 5 dígitos, ej. "27075" Bahía Solano
+  nombre             String
+  departamentoCodigo String
+  latitud            Float? // de la cabecera municipal
+  longitud           Float?
+  departamento       Departamento    @relation(fields: [departamentoCodigo], references: [codigo], onDelete: Cascade)
+  centrosPoblados    CentroPoblado[]
+
+  @@index([departamentoCodigo])
+  @@map("municipios")
+}
+
+model CentroPoblado {
+  codigo          String    @id // 8 dígitos, ej. "27075001"
+  nombre          String
+  tipo            String? // Cabecera municipal, corregimiento, inspección de policía, caserío…
+  municipioCodigo String
+  latitud         Float?
+  longitud        Float?
+  municipio       Municipio @relation(fields: [municipioCodigo], references: [codigo], onDelete: Cascade)
+
+  @@index([municipioCodigo])
+  @@map("centros_poblados")
 }

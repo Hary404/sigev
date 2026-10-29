@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/hooks/useAuth';
 import { useCola } from '@/hooks/useCola';
+import { confirmar } from '@/lib/confirmar';
 import { iniciales } from '@/lib/texto';
 import { NOMBRE_ROL } from '@/types';
 
@@ -21,14 +22,16 @@ export function UserMenu() {
   const { pendientes, errores } = useCola();
   if (!usuario) return null;
 
-  function salir() {
+  async function salir() {
     // Los registros sin enviar no se borran: quedan en el dispositivo hasta que este usuario vuelva a entrar.
     const sinEnviar = pendientes + errores;
     if (
       sinEnviar > 0 &&
-      !window.confirm(
-        `Tienes ${sinEnviar} registro(s) sin sincronizar. Quedarán guardados en este dispositivo y se enviarán cuando vuelvas a iniciar sesión. ¿Cerrar sesión de todos modos?`,
-      )
+      !(await confirmar({
+        titulo: '¿Cerrar sesión con registros sin enviar?',
+        descripcion: `Tienes ${sinEnviar} registro(s) sin sincronizar. Quedarán guardados en este dispositivo y se enviarán cuando vuelvas a iniciar sesión.`,
+        textoConfirmar: 'Cerrar sesión',
+      }))
     ) {
       return;
     }
@@ -61,7 +64,7 @@ export function UserMenu() {
         <DropdownMenuItem onSelect={() => navigate('/cambiar-password')}>
           <KeyRound /> Cambiar contraseña
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={salir}>
+        <DropdownMenuItem onSelect={() => void salir()}>
           <LogOut /> Cerrar sesión
         </DropdownMenuItem>
       </DropdownMenuContent>

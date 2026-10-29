@@ -61,13 +61,18 @@ export function Layout() {
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto grid w-full max-w-7xl gap-6">
+          {/* La clave cambia con la ruta: cada pantalla entra con un desvanecido corto */}
+          <div key={pathname} className="animar-entrada mx-auto grid w-full max-w-7xl gap-6">
             <Outlet />
           </div>
         </main>
 
-        <footer className="px-6 py-4 text-center text-xs text-muted-foreground">
-          SIGEV © 2026 · Prototipo académico de práctica empresarial · Datos simulados
+        <footer className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 border-t px-4 py-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
+          <span>SIGEV © 2026 · Prototipo académico de práctica empresarial</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-solar/15 px-2.5 py-0.5 font-medium text-amber-800 dark:text-solar">
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-solar" />
+            Datos simulados
+          </span>
         </footer>
       </SidebarInset>
     </SidebarProvider>

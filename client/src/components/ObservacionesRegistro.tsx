@@ -9,6 +9,8 @@ import { EstadoBadge } from '@/components/EstadoBadge';
 import { MensajeError } from '@/components/MensajeError';
 import { SelectNativo } from '@/components/SelectNativo';
 import { useEnLinea } from '@/hooks/useEnLinea';
+import { avisar, avisarRegistro } from '@/lib/avisos';
+import { confirmar } from '@/lib/confirmar';
 import { api } from '@/lib/api';
 import { TONO_IMPORTANCIA } from '@/lib/estados';
 import { registrar } from '@/lib/registroCampo';
@@ -160,16 +162,25 @@ export function ObservacionesRegistro({ visita, observaciones, onCambio }: Props
   const [error, setError] = useState<string | null>(null);
 
   function guardada(o: Observacion) {
-    onCambio(observaciones.some((x) => x.id === o.id) ? observaciones.map((x) => (x.id === o.id ? o : x)) : [...observaciones, o]);
+    const existe = observaciones.some((x) => x.id === o.id);
+    onCambio(existe ? observaciones.map((x) => (x.id === o.id ? o : x)) : [...observaciones, o]);
     setEditando(null);
+    avisarRegistro(existe ? 'Observación actualizada' : 'Observación agregada');
   }
 
   async function eliminar(o: Observacion) {
-    if (!window.confirm(`¿Quitar la observación «${o.descripcion}»?`)) return;
+    const ok = await confirmar({
+      titulo: '¿Quitar esta observación?',
+      descripcion: `«${o.descripcion}» se eliminará de la visita.`,
+      textoConfirmar: 'Quitar',
+      peligro: true,
+    });
+    if (!ok) return;
     setError(null);
     try {
       await api(`/visitas/${visita.id}/observaciones/${o.id}`, { method: 'DELETE' });
       onCambio(observaciones.filter((x) => x.id !== o.id));
+      avisar.exito('Observación quitada');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo quitar la observación');
     }

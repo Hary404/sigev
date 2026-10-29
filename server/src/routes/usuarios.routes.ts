@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
@@ -54,17 +54,73 @@ const editarSchema = z
     activo: z.boolean().optional(),
     password: passwordSchema.optional(),
     desbloquear: z.literal(true).optional(), // quita el bloqueo por intentos fallidos
+    confirmacion: z.string().max(72).optional(), // contraseña del administrador para acciones sensibles
     ...perfilSchema,
   })
   .refine((datos) => Object.keys(datos).length > 0, 'Debe enviar al menos un campo para modificar');
 
+// Confirmación de identidad: para restablecer contraseñas, desactivar o eliminar cuentas
+// el administrador debe escribir de nuevo su propia contraseña. Así, si alguien encuentra
+// la sesión abierta en un equipo, no puede hacer esos cambios.
+const MAX_REINTENTOS = 5;
+async function confirmarIdentidad(req: Request, confirmacion: string | undefined, accion: string) {
+  // Freno a la fuerza bruta: 5 errores en 15 minutos bloquean temporalmente estas acciones.
+  const recientes = await prisma.auditoria.count({
+    where: {
+      accion: 'REAUTENTICACION_FALLIDA',
+      usuarioId: req.usuario!.id,
+      creadoEn: { gte: new Date(Date.now() - 15 * 60_000) },
+    },
+  });
+  if (recientes >= MAX_REINTENTOS) {
+    throw new HttpError(429, 'Escribiste mal tu contraseña demasiadas veces. Espera 15 minutos e inténtalo de nuevo.');
+  }
+  if (!confirmacion) {
+    throw new HttpError(403, 'Escribe tu contraseña para confirmar esta acción.');
+  }
+  const admin = await prisma.usuario.findUnique({ where: { id: req.usuario!.id }, select: { passwordHash: true } });
+  if (!admin || !(await bcrypt.compare(confirmacion, admin.passwordHash))) {
+    await registrarAuditoria(req, { accion: 'REAUTENTICACION_FALLIDA', entidad: 'Usuario', detalle: `Al intentar: ${accion}` });
+    const quedan = MAX_REINTENTOS - recientes - 1;
+    throw new HttpError(
+      403,
+      quedan > 0
+        ? `La contraseña no es correcta. Te quedan ${quedan} intento(s).`
+        : 'La contraseña no es correcta. Espera 15 minutos para volver a intentarlo.',
+    );
+  }
+}
+
 // GET /api/usuarios → lista de usuarios
 usuariosRouter.get('/', async (_req, res) => {
-  const usuarios = await prisma.usuario.findMany({
-    select: camposPublicos,
-    orderBy: { nombre: 'asc' },
-  });
-  res.json(usuarios);
+  const [usuarios, accesos] = await Promise.all([
+    prisma.usuario.findMany({
+      select: {
+        ...camposPublicos,
+        intentosFallidos: true,
+        // Historial que impide eliminar la cuenta (visitas y seguimientos a su nombre)
+        _count: { select: { visitasEjecutadas: true, visitasProgramadas: true, seguimientos: true } },
+      },
+      orderBy: { nombre: 'asc' },
+    }),
+    // Último inicio de sesión de cada usuario, tomado de la bitácora de auditoría.
+    prisma.auditoria.groupBy({
+      by: ['usuarioId'],
+      where: { accion: 'LOGIN', usuarioId: { not: null } },
+      _max: { creadoEn: true },
+    }),
+  ]);
+  const ultimo = new Map(accesos.map((a) => [a.usuarioId, a._max.creadoEn]));
+  res.json(
+    usuarios.map(({ _count, ...u }) => ({
+      ...u,
+      ultimoAcceso: ultimo.get(u.id) ?? null,
+      historial: {
+        visitas: _count.visitasEjecutadas + _count.visitasProgramadas,
+        seguimientos: _count.seguimientos,
+      },
+    })),
+  );
 });
 
 // POST /api/usuarios → crear usuario (HU-02, CA1 y CA2)
@@ -114,6 +170,23 @@ usuariosRouter.patch('/:id', async (req, res) => {
     throw new HttpError(404, 'Usuario no encontrado');
   }
 
+  // Contraseñas de administradores: nunca se restablecen desde este formulario.
+  if (datos.password && id === req.usuario!.id) {
+    throw new HttpError(400, 'Tu propia contraseña se cambia en «Cambiar contraseña», donde se pide la actual.');
+  }
+  if (datos.password && existente.rol === 'ADMINISTRADOR') {
+    throw new HttpError(403, 'La contraseña de otro administrador no se puede restablecer desde la aplicación: debe cambiarla él mismo.');
+  }
+
+  // Acciones sensibles: piden la contraseña del administrador.
+  if (datos.password || (datos.activo === false && existente.activo)) {
+    await confirmarIdentidad(
+      req,
+      datos.confirmacion,
+      datos.password ? `restablecer la contraseña de ${existente.correo}` : `desactivar a ${existente.correo}`,
+    );
+  }
+
   // Un técnico con visitas sin terminar no se puede desactivar ni cambiar de rol: se quedarían sin responsable (RN-01).
   const dejaDeSerTecnico =
     existente.rol === 'TECNICO' && (datos.activo === false || (datos.rol !== undefined && datos.rol !== 'TECNICO'));
@@ -136,7 +209,7 @@ usuariosRouter.patch('/:id', async (req, res) => {
     }
   }
 
-  const { password, desbloquear, ...resto } = datos;
+  const { password, desbloquear, confirmacion, ...resto } = datos;
   const usuario = await prisma.usuario.update({
     where: { id },
     data: {
@@ -164,4 +237,49 @@ usuariosRouter.patch('/:id', async (req, res) => {
   if (cambios.length > 0) await evento('USUARIO_EDITADO', `${quien} · cambió: ${cambios.join(', ')}`);
 
   res.json(usuario);
+});
+// DELETE /api/usuarios/:id → elimina una cuenta que no tiene historial.
+// Si la persona ya participó en visitas o seguimientos, solo se puede desactivar:
+// borrarla haría perder quién hizo cada visita (trazabilidad de la evidencia).
+usuariosRouter.delete('/:id', async (req, res) => {
+  const id = validar(z.uuid(), req.params.id);
+  const { confirmacion } = validar(z.object({ confirmacion: z.string().max(72).optional() }), req.body ?? {});
+  if (id === req.usuario!.id) {
+    throw new HttpError(400, 'No puede eliminar su propia cuenta');
+  }
+
+  const usuario = await prisma.usuario.findUnique({
+    where: { id },
+    include: { _count: { select: { visitasEjecutadas: true, visitasProgramadas: true, seguimientos: true } } },
+  });
+  if (!usuario) {
+    throw new HttpError(404, 'Usuario no encontrado');
+  }
+
+  const visitas = usuario._count.visitasEjecutadas + usuario._count.visitasProgramadas;
+  const seguimientos = usuario._count.seguimientos;
+  if (visitas > 0 || seguimientos > 0) {
+    const partes = [visitas > 0 && `${visitas} visita(s)`, seguimientos > 0 && `${seguimientos} seguimiento(s)`].filter(Boolean);
+    throw new HttpError(
+      409,
+      `${usuario.nombre} tiene ${partes.join(' y ')} a su nombre. Para conservar el historial de las visitas, esta cuenta solo se puede desactivar.`,
+    );
+  }
+
+  await confirmarIdentidad(req, confirmacion, `eliminar a ${usuario.correo}`);
+
+  // Los registros técnicos de sincronización se borran con la cuenta.
+  // La bitácora de auditoría se conserva (queda con el correo, sin el vínculo al usuario).
+  await prisma.$transaction([
+    prisma.operacionSync.deleteMany({ where: { usuarioId: id } }),
+    prisma.usuario.delete({ where: { id } }),
+  ]);
+
+  await registrarAuditoria(req, {
+    accion: 'USUARIO_ELIMINADO',
+    entidad: 'Usuario',
+    entidadId: id,
+    detalle: `${usuario.nombre} (${usuario.correo}) · ${usuario.rol}`,
+  });
+  res.status(204).end();
 });

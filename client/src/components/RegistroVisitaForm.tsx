@@ -7,6 +7,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { AsistentesCampo } from '@/components/AsistentesCampo';
 import { Campo } from '@/components/Campo';
 import { MensajeError } from '@/components/MensajeError';
+import { avisarRegistro } from '@/lib/avisos';
+import { celebrar } from '@/lib/celebracion';
 import { registrar, type DatosRegistro } from '@/lib/registroCampo';
 import { horaCorta } from '@/lib/fechas';
 import { cn } from '@/lib/utils';
@@ -148,6 +150,7 @@ export function RegistroVisitaForm({ visita, onActualizada }: Props) {
       const actualizada = await registrar(visita, { tipo: 'REGISTRO', datos: datos() });
       onActualizada(actualizada);
       setGuardadoA(horaCorta(new Date().toISOString()));
+      avisarRegistro('Borrador guardado', `${visita.codigo} · puedes seguir después`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar el borrador');
     } finally {
@@ -172,6 +175,12 @@ export function RegistroVisitaForm({ visita, onActualizada }: Props) {
     try {
       const actualizada = await registrar(visita, { tipo: 'FINALIZAR', datos: datos() });
       onActualizada(actualizada);
+      celebrar(
+        'Visita finalizada',
+        navigator.onLine
+          ? `${visita.codigo} queda lista para la revisión del coordinador.`
+          : `${visita.codigo} se enviará al coordinador cuando vuelva la señal.`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo finalizar la visita');
       setConfirmando(false);

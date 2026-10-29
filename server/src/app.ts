@@ -10,6 +10,7 @@ import { proyectosRouter } from './routes/proyectos.routes.js';
 import { visitasRouter } from './routes/visitas.routes.js';
 import { resumenRouter } from './routes/resumen.routes.js';
 import { auditoriaRouter } from './routes/auditoria.routes.js';
+import { territorioRouter } from './routes/territorio.routes.js';
 
 export const app = express();
 
@@ -26,6 +27,7 @@ app.use('/api/proyectos', proyectosRouter);
 app.use('/api/visitas', visitasRouter);
 app.use('/api/resumen', resumenRouter);
 app.use('/api/auditoria', auditoriaRouter);
+app.use('/api/territorio', territorioRouter);
 
 // Manejo de rutas inexistentes y errores (siempre al final)
 app.use(notFound);

@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { CheckCircle2, CloudOff, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
+import { RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { EstadoBadge } from '@/components/EstadoBadge';
+import { EstadoVacio } from '@/components/EstadoVacio';
+import { avisar } from '@/lib/avisos';
+import { confirmar } from '@/lib/confirmar';
 import { PageHeader } from '@/components/PageHeader';
 import { useCola } from '@/hooks/useCola';
 import { useEnLinea } from '@/hooks/useEnLinea';
@@ -60,8 +63,15 @@ export function SincronizacionPage() {
   const haySincronizadas = operaciones.some((o) => o.estado === 'SINCRONIZADA');
 
   async function quitar(o: Operacion) {
-    const aviso = `¿Descartar «${NOMBRE_OPERACION[o.tipo]}» de ${o.visitaCodigo}? Este registro no se enviará al servidor.`;
-    if (window.confirm(aviso)) await descartar(o.id);
+    const ok = await confirmar({
+      titulo: '¿Descartar este registro?',
+      descripcion: `«${NOMBRE_OPERACION[o.tipo]}» de ${o.visitaCodigo} se borrará de este dispositivo y no se enviará al servidor.`,
+      textoConfirmar: 'Descartar',
+      peligro: true,
+    });
+    if (!ok) return;
+    await descartar(o.id);
+    avisar.info('Registro descartado', `${NOMBRE_OPERACION[o.tipo]} · ${o.visitaCodigo}`);
   }
 
   let resumen: string;
@@ -110,16 +120,11 @@ export function SincronizacionPage() {
       )}
 
       {operaciones.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-10 text-center">
-          {enLinea ? (
-            <CheckCircle2 className="size-8 text-primary" />
-          ) : (
-            <CloudOff className="size-8 text-muted-foreground" />
-          )}
-          <p className="text-sm text-muted-foreground">
-            No hay registros en cola. Lo que registres sin conexión aparecerá aquí hasta que se envíe.
-          </p>
-        </div>
+        <EstadoVacio
+          ilustracion="nube"
+          titulo={enLinea ? 'Todo está sincronizado' : 'Nada pendiente por enviar'}
+          descripcion="Lo que registres sin conexión aparecerá aquí hasta que se envíe."
+        />
       ) : (
         <div className="grid gap-3">
           {operaciones.map((o) => (

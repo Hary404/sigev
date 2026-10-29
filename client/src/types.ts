@@ -37,6 +37,8 @@ export interface Proyecto {
   descripcion: string | null;
   departamento: string;
   municipio: string;
+  centroPoblado?: string | null; // corregimiento, inspección o caserío (vacío = cabecera)
+  codigoDivipola?: string | null;
   latitud: number | null;
   longitud: number | null;
   estado: EstadoProyecto;
@@ -280,4 +282,25 @@ export interface Resumen {
   porRevisar: VisitaPanel[];
   proximas: VisitaPanel[];
   compromisosProximos: (Compromiso & { visita: { id: string; codigo: string; proyecto: { codigo: string } } })[];
+  // Panel "centro de mando"
+  hoy: (VisitaPanel & { horaInicio: string | null; horaFin: string | null })[];
+  semana: { lunes: string; visitas: { id: string; codigo: string; estado: EstadoVisita; fechaProgramada: string }[] };
+  vencidos: (Compromiso & { visita: VisitaRef })[];
+  observacionesPrioritarias: (Observacion & { creadoEn: string; visita: VisitaRef })[];
+  atrasadas: VisitaPanel[];
+}
+
+// Referencia corta a una visita dentro de las listas del panel.
+export interface VisitaRef {
+  id: string;
+  codigo: string;
+  proyecto: { codigo: string; municipio: string };
+}
+// División político-administrativa (DIVIPOLA del DANE) que sirve GET /api/territorio/…
+export interface LugarDivipola {
+  codigo: string;
+  nombre: string;
+  tipo?: string | null;
+  latitud?: number | null;
+  longitud?: number | null;
 }

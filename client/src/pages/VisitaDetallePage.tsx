@@ -25,9 +25,12 @@ import { EvidenciasRegistro } from '@/components/EvidenciasRegistro';
 import { GaleriaEvidencias } from '@/components/GaleriaEvidencias';
 import { ObservacionesLista } from '@/components/ObservacionesLista';
 import { ObservacionesRegistro } from '@/components/ObservacionesRegistro';
+import { DetalleCargando } from '@/components/Cargando';
 import { RegistroVisitaForm } from '@/components/RegistroVisitaForm';
 import { useAuth } from '@/hooks/useAuth';
 import { useCola } from '@/hooks/useCola';
+import { avisar, avisarRegistro } from '@/lib/avisos';
+import { confirmar } from '@/lib/confirmar';
 import { api } from '@/lib/api';
 import { obtenerConRespaldo } from '@/lib/conRespaldo';
 import { registrar } from '@/lib/registroCampo';
@@ -98,6 +101,7 @@ export function VisitaDetallePage() {
     setIniciando(true);
     try {
       setVisita(await registrar(visita, { tipo: 'INICIAR' })); // con o sin conexión (HU-12)
+      avisarRegistro('Visita iniciada', `${visita.codigo} · hora de inicio registrada`);
     } catch (err) {
       setErrorInicio(err instanceof Error ? err.message : 'No se pudo iniciar la visita');
     } finally {
@@ -107,11 +111,18 @@ export function VisitaDetallePage() {
 
   // El coordinador valida el registro: pasa a "Revisada" y el técnico ya no puede modificarlo (HU-15, RN-10).
   async function marcarRevisada() {
-    if (!window.confirm('¿Marcar la visita como revisada? Quedará cerrada para el técnico.')) return;
+    const ok = await confirmar({
+      titulo: `¿Marcar ${visita?.codigo ?? 'la visita'} como revisada?`,
+      descripcion: 'El técnico verá tu revisión y ya no podrá modificar el registro.',
+      textoConfirmar: 'Marcar como revisada',
+    });
+    if (!ok) return;
     setErrorRevision(null);
     setRevisando(true);
     try {
-      setVisita(await api<VisitaDetalle>(`/visitas/${id}/revisar`, { method: 'POST' }));
+      const revisada = await api<VisitaDetalle>(`/visitas/${id}/revisar`, { method: 'POST' });
+      setVisita(revisada);
+      avisar.exito('Visita revisada', `${revisada.codigo} quedó cerrada para el técnico.`);
     } catch (err) {
       setErrorRevision(err instanceof Error ? err.message : 'No se pudo marcar como revisada');
     } finally {
@@ -136,7 +147,7 @@ export function VisitaDetallePage() {
     );
   }
   if (!visita) {
-    return <p className="py-10 text-center text-sm text-muted-foreground">Cargando visita…</p>;
+    return <DetalleCargando texto="Cargando visita…" />;
   }
 
   const { proyecto } = visita;

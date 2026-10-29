@@ -2,6 +2,8 @@ import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { CloudUpload, FileText, Lightbulb, MapPin, Navigation, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ListaCargando } from '@/components/Cargando';
+import { EstadoVacio } from '@/components/EstadoVacio';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AvisoDatosLocales } from '@/components/AvisoDatosLocales';
 import { EstadoBadge } from '@/components/EstadoBadge';
@@ -85,7 +87,7 @@ function Parada({ v, historial }: { v: VisitaLista; historial: boolean }) {
           PUNTO[v.estado],
         )}
       />
-      <Card size="sm" className="ml-3 sm:ml-4">
+      <Card size="sm" className="elevable ml-3 sm:ml-4">
         <CardContent className="grid gap-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
@@ -258,13 +260,17 @@ export function MisVisitasPage() {
           </div>
 
           {cargando ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">Cargando tus visitas…</p>
+            <ListaCargando texto="Cargando tus visitas…" />
           ) : lista.length === 0 ? (
-            <p className="rounded-xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
-              {pestana === 'pendientes'
-                ? 'No tienes visitas pendientes. Cuando el coordinador te programe una, aparecerá aquí.'
-                : 'Aún no tienes visitas registradas.'}
-            </p>
+            <EstadoVacio
+              ilustracion={pestana === 'pendientes' ? 'calendario' : 'carpeta'}
+              titulo={pestana === 'pendientes' ? 'No tienes visitas pendientes' : 'Aún no tienes visitas registradas'}
+              descripcion={
+                pestana === 'pendientes'
+                  ? 'Cuando el coordinador te programe una, aparecerá aquí con fecha y ubicación.'
+                  : 'Las visitas que finalices quedarán en este historial.'
+              }
+            />
           ) : (
             // La ruta: una línea punteada ámbar une las visitas en orden de fecha
             <ol className="relative grid gap-4 before:absolute before:top-4 before:bottom-4 before:left-[calc(3.5rem+0.5rem)] before:border-l-2 before:border-dashed before:border-solar sm:before:left-[calc(5.5rem+0.75rem)]">

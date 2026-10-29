@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, ExternalLink, HardHat, MapPin } from 'lucide-react';
+import { DetalleCargando } from '@/components/Cargando';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EstadoBadge } from '@/components/EstadoBadge';
@@ -49,7 +50,7 @@ export function ProyectoDetallePage() {
     );
   }
   if (!proyecto) {
-    return <p className="py-10 text-center text-sm text-muted-foreground">Cargando proyecto…</p>;
+    return <DetalleCargando texto="Cargando proyecto…" />;
   }
 
   const tieneCoordenadas = proyecto.latitud !== null && proyecto.longitud !== null;
@@ -106,7 +107,7 @@ export function ProyectoDetallePage() {
                 <li key={v.id} className="relative">
                   <span
                     aria-hidden="true"
-                    className="absolute top-1.5 -left-[31px] size-3 rounded-full border-2 border-card bg-primary"
+                    className="absolute top-1.5 -left-7.75 size-3 rounded-full border-2 border-card bg-primary"
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm text-muted-foreground tabular-nums">{formatoFecha(v.fechaProgramada)}</p>

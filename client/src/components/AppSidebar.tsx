@@ -13,7 +13,6 @@ import { LogoSigev } from '@/components/LogoSigev';
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -53,10 +52,16 @@ export function AppSidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
+            <SidebarMenuButton
+              size="lg"
+              asChild
+              tooltip="SIGEV · Inicio"
+              // Menú contraído: solo el logo, centrado
+              className="group-data-[collapsible=icon]:justify-center"
+            >
               <NavLink to="/">
-                <LogoSigev className="size-8 shrink-0" />
-                <div className="grid flex-1 text-left leading-tight">
+                <LogoSigev className="size-8 shrink-0 group-data-[collapsible=icon]:size-7" />
+                <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                   <span className="font-heading text-base font-bold text-white">SIGEV</span>
                   <span className="truncate text-xs text-sidebar-foreground/70" title="Sistema de Información para la Gestión de Evidencias y Visitas">
                     Gestión de evidencias y visitas
@@ -98,11 +103,6 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter>
-        <p className="px-2 text-xs text-sidebar-foreground/60 group-data-[collapsible=icon]:hidden">
-          Prototipo académico · datos simulados
-        </p>
-      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );
