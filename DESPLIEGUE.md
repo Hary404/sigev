@@ -2,7 +2,7 @@
 
 | Pieza | Servicio | Link |
 |---|---|---|
-| App (PWA) | Netlify | `https://sigev.netlify.app` (o el que asigne Netlify) |
+| App (PWA) | Netlify | `https://sigev-zni.netlify.app` |
 | Servidor (API) | Render | `https://sigev-api.onrender.com` |
 | Base de datos | Neon (PostgreSQL) | — |
 
