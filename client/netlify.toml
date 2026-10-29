@@ -1,0 +1,26 @@
+# Despliegue de la app (PWA) en Netlify. En Netlify, "Base directory" = client.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Todo lo que va a /api se reenvía al servidor en Render (mismo link para la app y la API).
+[[redirects]]
+  from = "/api/*"
+  to = "https://sigev-api.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+# Cualquier otra dirección abre la app (rutas de React).
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# El service worker no se guarda en caché, para que las actualizaciones lleguen pronto.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

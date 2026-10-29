@@ -2,11 +2,11 @@
 
 | Pieza | Servicio | Link |
 |---|---|---|
-| App (PWA) | Vercel | `https://sigev.vercel.app` (o el que asigne Vercel) |
+| App (PWA) | Netlify | `https://sigev.netlify.app` (o el que asigne Netlify) |
 | Servidor (API) | Render | `https://sigev-api.onrender.com` |
 | Base de datos | Neon (PostgreSQL) | — |
 
-Vercel reenvía todo lo que empieza por `/api` al servidor de Render (`client/vercel.json`),
+Netlify reenvía todo lo que empieza por `/api` al servidor de Render (`client/netlify.toml`),
 así la app y la API comparten el mismo link y no hay que cambiar código.
 
 ## Límites del plan gratuito
@@ -31,4 +31,6 @@ Remove-Item Env:DATABASE_URL   # vuelve a usar la base local
 
 ## Actualizar
 
-Cada `git push` a `main` actualiza solos Vercel y Render. Si hay migraciones nuevas, Render las aplica al construir.
+Cada `git push` a `main` actualiza solos Netlify y Render. Si hay migraciones nuevas, Render las aplica al construir.
+
+`client/vercel.json` queda como alternativa por si se usa Vercel en vez de Netlify.

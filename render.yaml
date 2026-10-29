@@ -22,4 +22,4 @@ services:
       - key: DATABASE_URL
         sync: false # se pide al crear el servicio (la de Neon)
       - key: CLIENT_URL
-        sync: false # el link de Vercel, ej. https://sigev.vercel.app
+        sync: false # el link de la app, ej. https://sigev.netlify.app
