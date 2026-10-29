@@ -36,10 +36,10 @@ function Marca() {
   return (
     <div className="flex items-center gap-3">
       {/* Tamaño fijo: 64 px de alto, lo mismo que el bloque de texto */}
-      <LogoSigev className="h-16 w-[51px] shrink-0" />
+      <LogoSigev className="h-12 w-[38px] shrink-0 sm:h-16 sm:w-[51px]" />
       <div className="min-w-0">
-        <p className="font-heading text-3xl leading-none font-extrabold tracking-wide text-sidebar dark:text-white">SIGEV</p>
-        <p className="mt-1.5 text-xs leading-snug whitespace-nowrap text-muted-foreground">
+        <p className="font-heading text-2xl leading-none font-extrabold tracking-wide text-sidebar sm:text-3xl dark:text-white">SIGEV</p>
+        <p className="mt-1.5 text-xs leading-snug text-muted-foreground sm:whitespace-nowrap">
           Sistema de Información para la Gestión
           <br />
           de Evidencias y Visitas
@@ -70,7 +70,7 @@ function SelectorTema() {
             setTema(o.valor);
           }}
           className={cn(
-            'flex size-9 items-center justify-center rounded-full transition-colors',
+            'flex size-8 items-center justify-center rounded-full transition-colors sm:size-9',
             tema === o.valor
               ? 'bg-sidebar font-medium text-white dark:bg-solar dark:text-solar-foreground'
               : 'text-muted-foreground hover:text-foreground',
@@ -175,9 +175,9 @@ export function LoginPage() {
         </aside>
 
         {/* Formulario */}
-        <main className="flex flex-col gap-10 p-6 sm:p-8">
+        <main className="flex min-w-0 flex-col gap-10 p-5 sm:p-8">
           {/* Arriba: la marca a la izquierda; conexión y tema a la derecha */}
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start justify-between gap-3">
             <Marca />
             <div className="flex shrink-0 items-center gap-2">
               <IndicadorConexion />

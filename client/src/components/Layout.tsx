@@ -31,7 +31,7 @@ export function Layout() {
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-3 border-b bg-background/85 px-4 backdrop-blur">
           <SidebarTrigger aria-label="Mostrar u ocultar el menú" />
           <Separator orientation="vertical" className="data-[orientation=vertical]:h-5" />
@@ -62,7 +62,7 @@ export function Layout() {
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
           {/* La clave cambia con la ruta: cada pantalla entra con un desvanecido corto */}
-          <div key={pathname} className="animar-entrada mx-auto grid w-full max-w-7xl gap-6">
+          <div key={pathname} className="animar-entrada mx-auto grid w-full max-w-7xl min-w-0 gap-6 [&>*]:min-w-0">
             <Outlet />
           </div>
         </main>

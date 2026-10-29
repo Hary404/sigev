@@ -32,6 +32,8 @@ const dosDigitos = (n: number) => String(n).padStart(2, '0');
 export function CalendarioVisitas({ visitas }: { visitas: VisitaResumen[] }) {
   const hoy = hoyLocal();
   const [mes, setMes] = useState(() => ({ anio: Number(hoy.slice(0, 4)), mes: Number(hoy.slice(5, 7)) }));
+  // En el celular se toca un día y sus visitas aparecen debajo del calendario.
+  const [elegido, setElegido] = useState(hoy);
 
   const cambiarMes = (delta: number) =>
     setMes(({ anio, mes: m }) => {
@@ -58,7 +60,7 @@ export function CalendarioVisitas({ visitas }: { visitas: VisitaResumen[] }) {
         <Button variant="outline" size="icon-sm" aria-label="Mes anterior" onClick={() => cambiarMes(-1)}>
           <ChevronLeft />
         </Button>
-        <h2 className="min-w-44 text-center font-heading text-lg font-bold first-letter:uppercase">{titulo}</h2>
+        <h2 className="min-w-36 text-center font-heading text-lg font-bold first-letter:uppercase sm:min-w-44">{titulo}</h2>
         <Button variant="outline" size="icon-sm" aria-label="Mes siguiente" onClick={() => cambiarMes(1)}>
           <ChevronRight />
         </Button>
@@ -66,22 +68,27 @@ export function CalendarioVisitas({ visitas }: { visitas: VisitaResumen[] }) {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setMes({ anio: Number(hoy.slice(0, 4)), mes: Number(hoy.slice(5, 7)) })}
+            onClick={() => {
+              setMes({ anio: Number(hoy.slice(0, 4)), mes: Number(hoy.slice(5, 7)) });
+              setElegido(hoy);
+            }}
           >
             Hoy
           </Button>
         )}
       </div>
 
-      <div className="overflow-x-auto">
-        <div className="grid min-w-[42rem] grid-cols-7 gap-1.5">
+      {/* En el celular: celdas compactas con puntos. Desde tabletas: celdas con el detalle de cada visita. */}
+      <div>
+        <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
           {DIAS.map((d) => (
-            <div key={d} className="pb-1 text-center text-xs font-medium text-muted-foreground">
-              {d}
+            <div key={d} className="pb-1 text-center text-[11px] font-medium text-muted-foreground sm:text-xs">
+              <span className="sm:hidden">{d.charAt(0)}</span>
+              <span className="hidden sm:inline">{d}</span>
             </div>
           ))}
           {Array.from({ length: vacios }, (_, i) => (
-            <div key={`v${i}`} className="rounded-lg bg-muted/40" />
+            <div key={`v${i}`} className="rounded-lg sm:bg-muted/40" />
           ))}
           {Array.from({ length: diasDelMes }, (_, i) => {
             const dia = i + 1;
@@ -90,14 +97,37 @@ export function CalendarioVisitas({ visitas }: { visitas: VisitaResumen[] }) {
             const esHoy = fecha === hoy;
             const finDeSemana = (vacios + i) % 7 >= 5;
             return (
-              <div
-                key={fecha}
-                className={cn(
-                  'min-h-24 rounded-lg bg-card p-1.5 ring-1 ring-foreground/10',
-                  finDeSemana && 'bg-muted/50',
-                  esHoy && 'ring-2 ring-primary',
-                )}
-              >
+              <div key={fecha}>
+                {/* Celular */}
+                <button
+                  type="button"
+                  onClick={() => setElegido(fecha)}
+                  aria-pressed={elegido === fecha}
+                  aria-label={`${dia}: ${lista.length} visita(s)`}
+                  className={cn(
+                    'flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-lg text-sm tabular-nums transition-colors sm:hidden',
+                    finDeSemana && 'text-muted-foreground',
+                    festivos.has(fecha) && 'text-destructive',
+                    esHoy && 'font-bold text-primary',
+                    elegido === fecha ? 'bg-sidebar text-white' : 'hover:bg-muted',
+                  )}
+                >
+                  {dia}
+                  <span className="flex h-1.5 gap-0.5">
+                    {lista.slice(0, 3).map((v) => (
+                      <span key={v.id} className={cn('size-1.5 rounded-full', PUNTO[v.estado])} />
+                    ))}
+                  </span>
+                </button>
+
+                {/* Tableta y computador */}
+                <div
+                  className={cn(
+                    'hidden min-h-24 rounded-lg bg-card p-1.5 ring-1 ring-foreground/10 sm:block',
+                    finDeSemana && 'bg-muted/50',
+                    esHoy && 'ring-2 ring-primary',
+                  )}
+                >
                 <div className="flex items-baseline gap-1.5 px-0.5">
                   <span className={cn('text-xs font-semibold tabular-nums', esHoy && 'text-primary')}>{dia}</span>
                   {festivos.has(fecha) && <span className="truncate text-[10px] text-muted-foreground">Festivo</span>}
@@ -120,10 +150,41 @@ export function CalendarioVisitas({ visitas }: { visitas: VisitaResumen[] }) {
                     <span className="px-1 text-[11px] text-muted-foreground">+{lista.length - MAX_POR_DIA} más</span>
                   )}
                 </div>
+                </div>
               </div>
             );
           })}
         </div>
+      </div>
+
+      {/* Celular: visitas del día elegido */}
+      <div className="grid gap-2 border-t pt-3 sm:hidden">
+        <p className="text-sm font-semibold first-letter:uppercase">
+          {new Date(`${elegido}T12:00:00`).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' })}
+          {festivos.has(elegido) && <span className="font-normal text-destructive"> · festivo</span>}
+        </p>
+        {(porDia.get(elegido) ?? []).length === 0 ? (
+          <p className="text-sm text-muted-foreground">Sin visitas este día.</p>
+        ) : (
+          <ul className="divide-y divide-border/70">
+            {(porDia.get(elegido) ?? []).map((v) => (
+              <li key={v.id}>
+                <Link to={`/visitas/${v.id}`} className="flex items-center gap-3 py-2.5">
+                  <span className={cn('size-2 shrink-0 rounded-full', PUNTO[v.estado])} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">
+                      {v.proyecto.municipio} · {v.codigo}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {NOMBRE_ESTADO_VISITA[v.estado]} · {v.tecnico.nombre}
+                    </span>
+                  </span>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       {estados.length > 0 && (

@@ -373,7 +373,7 @@ export function MisVisitasPage() {
       {error && <MensajeError>{error}</MensajeError>}
 
       <div className="mt-4 grid items-start gap-12 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-14">
-        <section className="grid gap-7">
+        <section className="grid min-w-0 gap-7">
           {/* Pendientes / Historial: pestañas de texto subrayadas */}
           <div role="tablist" className="flex gap-6 border-b">
             {(
