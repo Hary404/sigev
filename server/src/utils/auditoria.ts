@@ -62,7 +62,8 @@ export function auditar(accion: AccionAuditoria, entidad: string, detalle?: (req
       void registrarAuditoria(req, {
         accion,
         entidad,
-        entidadId: params.compId ?? params.obsId ?? params.id ?? null,
+        // Si la ruta crea algo nuevo, deja su id en res.locals.entidadId (no viene en la URL).
+        entidadId: (res.locals.entidadId as string | undefined) ?? params.compId ?? params.obsId ?? params.id ?? null,
         detalle: detalle?.(req),
       });
     });

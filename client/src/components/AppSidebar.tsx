@@ -57,12 +57,13 @@ export function AppSidebar() {
               asChild
               tooltip="SIGEV · Inicio"
               // Menú contraído: solo el logo, centrado
-              className="group-data-[collapsible=icon]:justify-center"
+              className="h-auto gap-3 py-2 group-data-[collapsible=icon]:justify-center"
             >
               <NavLink to="/">
-                <LogoSigev className="size-8 shrink-0 group-data-[collapsible=icon]:size-7" />
+                {/* Con "!" porque el botón del menú fuerza todos sus íconos a 16 px */}
+                <LogoSigev className="h-11! w-[35px]! group-data-[collapsible=icon]:h-7! group-data-[collapsible=icon]:w-[22px]!" />
                 <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
-                  <span className="font-heading text-base font-bold text-white">SIGEV</span>
+                  <span className="font-heading text-xl leading-tight font-extrabold tracking-tight text-white">SIGEV</span>
                   <span className="truncate text-xs text-sidebar-foreground/70" title="Sistema de Información para la Gestión de Evidencias y Visitas">
                     Gestión de evidencias y visitas
                   </span>

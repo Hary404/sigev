@@ -14,6 +14,9 @@ import { territorioRouter } from './routes/territorio.routes.js';
 
 export const app = express();
 
+// En la nube (Render, y Vercel delante) la petición llega por proxies: así se conoce la IP real del usuario.
+app.set('trust proxy', true);
+
 // Middlewares globales
 app.use(helmet());                                            // encabezados de seguridad
 app.use(cors({ origin: env.CLIENT_URL, credentials: true })); // solo acepta peticiones del cliente

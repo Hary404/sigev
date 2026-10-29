@@ -201,7 +201,8 @@ model Evidencia {
   id            String   @id @default(uuid()) @db.Uuid
   visitaId      String   @db.Uuid
   observacionId String?  @db.Uuid
-  rutaArchivo   String
+  rutaArchivo   String // nombre del archivo en disco (fotos antiguas) o "bd" si la imagen está en "datos"
+  datos         Bytes? // la imagen misma; así no se pierde en servidores sin disco permanente (Render)
   tipoMime      String
   tamanoBytes   Int
   descripcion   String?

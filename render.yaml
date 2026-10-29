@@ -1,0 +1,25 @@
+# Despliegue del servidor de SIGEV en Render (plan gratuito).
+# La base de datos está en Neon; su dirección se escribe a mano en DATABASE_URL.
+services:
+  - type: web
+    name: sigev-api
+    runtime: node
+    plan: free
+    region: virginia # la misma zona que la base de datos en Neon (AWS US East)
+    rootDir: server
+    buildCommand: npm run render-build
+    startCommand: npm run render-start
+    healthCheckPath: /api/health/ping # sin tocar la base, para no gastar horas de Neon
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: JWT_EXPIRES_IN
+        value: 8h
+      - key: JWT_SECRET
+        generateValue: true # Render crea una clave aleatoria y segura
+      - key: DATABASE_URL
+        sync: false # se pide al crear el servicio (la de Neon)
+      - key: CLIENT_URL
+        sync: false # el link de Vercel, ej. https://sigev.vercel.app

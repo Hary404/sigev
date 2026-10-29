@@ -11,6 +11,7 @@ import { FilaMensaje } from '@/components/FilaMensaje';
 import { MapaProyectos } from '@/components/MapaProyectos';
 import { MensajeError } from '@/components/MensajeError';
 import { ProyectoForm } from '@/components/ProyectoForm';
+import { SelectNativo } from '@/components/SelectNativo';
 import { VentanaFormulario } from '@/components/VentanaFormulario';
 import { useAuth } from '@/hooks/useAuth';
 import { avisar } from '@/lib/avisos';
@@ -20,6 +21,43 @@ import { formatoFecha } from '@/lib/fechas';
 import { cn } from '@/lib/utils';
 import { TONO_ESTADO_PROYECTO } from '@/lib/estados';
 import { NOMBRE_ESTADO_PROYECTO, type EstadoProyecto, type Proyecto } from '@/types';
+
+// Formas de ordenar la tabla (y el Excel).
+type Orden =
+  | 'CODIGO_ASC'
+  | 'CODIGO_DESC'
+  | 'NOMBRE_ASC'
+  | 'NOMBRE_DESC'
+  | 'CREADO_DESC'
+  | 'CREADO_ASC'
+  | 'VISITAS_DESC'
+  | 'VISITAS_ASC'
+  | 'UBICACION_ASC'
+  | 'ESTADO_ASC';
+
+const texto = (a: string, b: string) => a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' });
+const visitas = (p: Proyecto) => p._count?.visitas ?? 0;
+
+const ORDENES: { valor: Orden; texto: string; comparar: (a: Proyecto, b: Proyecto) => number }[] = [
+  { valor: 'CODIGO_ASC', texto: 'Código (ascendente)', comparar: (a, b) => texto(a.codigo, b.codigo) },
+  { valor: 'CODIGO_DESC', texto: 'Código (descendente)', comparar: (a, b) => texto(b.codigo, a.codigo) },
+  { valor: 'NOMBRE_ASC', texto: 'Nombre (A → Z)', comparar: (a, b) => texto(a.nombre, b.nombre) },
+  { valor: 'NOMBRE_DESC', texto: 'Nombre (Z → A)', comparar: (a, b) => texto(b.nombre, a.nombre) },
+  { valor: 'CREADO_DESC', texto: 'Registrados más recientes', comparar: (a, b) => b.creadoEn.localeCompare(a.creadoEn) },
+  { valor: 'CREADO_ASC', texto: 'Registrados más antiguos', comparar: (a, b) => a.creadoEn.localeCompare(b.creadoEn) },
+  { valor: 'VISITAS_DESC', texto: 'Más visitas', comparar: (a, b) => visitas(b) - visitas(a) || texto(a.codigo, b.codigo) },
+  { valor: 'VISITAS_ASC', texto: 'Menos visitas', comparar: (a, b) => visitas(a) - visitas(b) || texto(a.codigo, b.codigo) },
+  {
+    valor: 'UBICACION_ASC',
+    texto: 'Departamento y municipio',
+    comparar: (a, b) => texto(a.departamento, b.departamento) || texto(a.municipio, b.municipio),
+  },
+  {
+    valor: 'ESTADO_ASC',
+    texto: 'Estado',
+    comparar: (a, b) => texto(NOMBRE_ESTADO_PROYECTO[a.estado], NOMBRE_ESTADO_PROYECTO[b.estado]) || texto(a.codigo, b.codigo),
+  },
+];
 
 export function ProyectosPage() {
   const { usuario } = useAuth();
@@ -35,6 +73,7 @@ export function ProyectosPage() {
   const [seleccionado, setSeleccionado] = useState<string | null>(null);
   const [region, setRegion] = useState<string | null>(null);
   const [estado, setEstado] = useState<EstadoProyecto | null>(null);
+  const [orden, setOrden] = useState<Orden>('CODIGO_ASC');
 
   // Busca en la API 300 ms después de que el usuario deja de escribir (HU-04).
   useEffect(() => {
@@ -72,7 +111,9 @@ export function ProyectosPage() {
     }, {}),
   ).sort(([a], [b]) => a.localeCompare(b));
   const enRegion = (p: Proyecto) => region === null || p.departamento === region;
-  const visibles = proyectos.filter((p) => enRegion(p) && (estado === null || p.estado === estado));
+  const visibles = proyectos
+    .filter((p) => enRegion(p) && (estado === null || p.estado === estado))
+    .sort(ORDENES.find((o) => o.valor === orden)!.comparar);
 
   // Tarjetas por estado: tocar una filtra la tabla (y tocarla otra vez quita el filtro).
   const contar = (e: EstadoProyecto) => proyectos.filter((p) => p.estado === e).length;
@@ -112,7 +153,7 @@ export function ProyectosPage() {
       nombreArchivo: `SIGEV_proyectos_${fecha}`,
       hoja: 'Proyectos',
       titulo: 'SIGEV · Reporte de proyectos energéticos',
-      subtitulo: `Generado el ${texto} · ${filtros.length ? filtros.join(' · ') : 'Sin filtros'} · ${visibles.length} proyecto(s) · Datos simulados`,
+      subtitulo: `Generado el ${texto} · ${filtros.length ? filtros.join(' · ') : 'Sin filtros'} · Orden: ${ORDENES.find((o) => o.valor === orden)!.texto.toLowerCase()} · ${visibles.length} proyecto(s) · Datos simulados`,
       filas: visibles,
       columnas: [
         { titulo: 'Código', ancho: 12, valor: (p) => p.codigo },
@@ -192,7 +233,7 @@ export function ProyectosPage() {
 
         <section className="grid min-w-0 content-start gap-4">
           {/* Búsqueda y resultado sobre una línea fina */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+          <div className="flex flex-wrap items-center gap-3 border-b pb-3">
             <div className="relative w-full sm:max-w-sm">
               <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -204,7 +245,33 @@ export function ProyectosPage() {
                 className="pl-9"
               />
             </div>
-            <p className="text-sm text-muted-foreground">
+            {/* Filtro por región (departamento) */}
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-muted-foreground">Región</span>
+              <SelectNativo
+                value={region ?? ''}
+                onChange={(e) => elegirRegion(e.target.value || null)}
+                className="w-52"
+              >
+                <option value="">Todas ({proyectos.length})</option>
+                {regiones.map(([dep, n]) => (
+                  <option key={dep} value={dep}>
+                    {dep} ({n})
+                  </option>
+                ))}
+              </SelectNativo>
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-muted-foreground">Ordenar por</span>
+              <SelectNativo value={orden} onChange={(e) => setOrden(e.target.value as Orden)} className="w-56">
+                {ORDENES.map((o) => (
+                  <option key={o.valor} value={o.valor}>
+                    {o.texto}
+                  </option>
+                ))}
+              </SelectNativo>
+            </label>
+            <p className="text-sm text-muted-foreground sm:ml-auto">
               {cargando ? 'Buscando…' : <><span className="font-semibold text-foreground tabular-nums">{visibles.length}</span> de {proyectos.length}</>}
               {hayFiltros && (
                 <button
@@ -217,29 +284,6 @@ export function ProyectosPage() {
               )}
             </p>
           </div>
-
-          {/* Filtro por región: lista de texto, la elegida subrayada */}
-          {regiones.length > 1 && (
-            <div role="group" aria-label="Filtrar por región" className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5 text-sm">
-              <span className="text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">Región</span>
-              {[[null, proyectos.length] as const, ...regiones].map(([dep, n]) => (
-                <button
-                  key={dep ?? 'todas'}
-                  type="button"
-                  aria-pressed={region === dep}
-                  onClick={() => elegirRegion(dep)}
-                  className={cn(
-                    'underline-offset-[6px] transition-colors',
-                    region === dep
-                      ? 'font-semibold text-foreground underline decoration-solar decoration-2'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {dep ?? 'Todas'} <span className="text-xs tabular-nums opacity-60">{n}</span>
-                </button>
-              ))}
-            </div>
-          )}
 
           <Table>
             <TableHeader>

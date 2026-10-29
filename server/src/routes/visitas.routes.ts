@@ -136,6 +136,55 @@ visitasRouter.get('/tecnicos', autorizar('COORDINADOR'), async (_req, res) => {
   res.json(tecnicos.map((t) => ({ id: t.id, nombre: t.nombre, visitasPendientes: t._count.visitasEjecutadas })));
 });
 
+// GET /api/visitas/novedades → lo que el coordinador cambió en las visitas del técnico (últimos 30 días)
+visitasRouter.get('/novedades', autorizar('TECNICO'), async (req, res) => {
+  const desde = new Date(Date.now() - 30 * 86_400_000);
+  const visitas = await prisma.visita.findMany({
+    where: { tecnicoId: req.usuario!.id },
+    select: { id: true, codigo: true, fechaProgramada: true, estado: true, creadoEn: true, proyecto: { select: { municipio: true } } },
+  });
+  const porId = new Map(visitas.map((v) => [v.id, v]));
+
+  const eventos = await prisma.auditoria.findMany({
+    where: {
+      entidad: 'Visita',
+      entidadId: { in: visitas.map((v) => v.id) },
+      accion: { in: ['VISITA_PROGRAMADA', 'VISITA_REPROGRAMADA', 'VISITA_REVISADA'] },
+      creadoEn: { gte: desde },
+    },
+    orderBy: { creadoEn: 'desc' },
+    take: 30,
+    include: { usuario: { select: { nombre: true } } },
+  });
+
+  const novedades = eventos.map((e) => {
+    const v = porId.get(e.entidadId!)!;
+    return {
+      id: e.id,
+      tipo: e.accion === 'VISITA_PROGRAMADA' ? 'ASIGNADA' : e.accion === 'VISITA_REPROGRAMADA' ? 'REPROGRAMADA' : 'REVISADA',
+      fecha: e.creadoEn,
+      quien: e.usuario?.nombre ?? null,
+      visita: { id: v.id, codigo: v.codigo, fechaProgramada: v.fechaProgramada, municipio: v.proyecto.municipio },
+    };
+  });
+
+  // Visitas asignadas hace poco que no tienen evento en la bitácora (p. ej. las de los datos de prueba).
+  const conEvento = new Set(novedades.filter((n) => n.tipo === 'ASIGNADA').map((n) => n.visita.id));
+  for (const v of visitas) {
+    if (v.creadoEn >= desde && v.estado === 'PROGRAMADA' && !conEvento.has(v.id)) {
+      novedades.push({
+        id: `nueva-${v.id}`,
+        tipo: 'ASIGNADA',
+        fecha: v.creadoEn,
+        quien: null,
+        visita: { id: v.id, codigo: v.codigo, fechaProgramada: v.fechaProgramada, municipio: v.proyecto.municipio },
+      });
+    }
+  }
+  novedades.sort((a, b) => b.fecha.getTime() - a.fecha.getTime());
+  res.json(novedades.slice(0, 20));
+});
+
 // GET /api/visitas/:id → detalle completo de una visita
 visitasRouter.get('/:id', async (req, res) => {
   const id = validar(z.uuid(), req.params.id);
@@ -149,7 +198,48 @@ visitasRouter.get('/:id', async (req, res) => {
   if (!visita) {
     throw new HttpError(404, 'Visita no encontrada');
   }
-  res.json(visita);
+
+  // Lo que quedó pendiente en visitas anteriores al mismo proyecto: observaciones sin cerrar
+  // y compromisos sin cumplir. Sirve al técnico para saber qué revisar en el sitio.
+  const anteriores = await prisma.visita.findMany({
+    where: {
+      proyectoId: visita.proyectoId,
+      id: { not: visita.id },
+      fechaProgramada: { lte: visita.fechaProgramada },
+      estado: { in: ['REGISTRADA', 'REVISADA'] },
+    },
+    orderBy: { fechaProgramada: 'desc' },
+    select: {
+      id: true,
+      codigo: true,
+      fechaProgramada: true,
+      estadoGeneral: true,
+      conclusion: true,
+      recomendaciones: true,
+      tecnico: { select: { nombre: true } },
+      observaciones: { where: { estado: { not: 'CERRADA' } }, orderBy: { creadoEn: 'asc' } },
+      compromisos: { where: { estado: { not: 'CUMPLIDO' } }, orderBy: { fechaLimite: 'asc' } },
+    },
+  });
+  const ref = (a: (typeof anteriores)[number]) => ({ id: a.id, codigo: a.codigo, fechaProgramada: a.fechaProgramada });
+  const ultima = anteriores[0];
+
+  res.json({
+    ...visita,
+    antecedentes: {
+      ultimaVisita: ultima
+        ? {
+            ...ref(ultima),
+            tecnico: ultima.tecnico.nombre,
+            estadoGeneral: ultima.estadoGeneral,
+            conclusion: ultima.conclusion,
+            recomendaciones: ultima.recomendaciones,
+          }
+        : null,
+      observaciones: anteriores.flatMap((a) => a.observaciones.map((o) => ({ ...o, visita: ref(a) }))),
+      compromisos: anteriores.flatMap((a) => a.compromisos.map((c) => ({ ...c, visita: ref(a) }))),
+    },
+  });
 });
 
 // POST /api/visitas → programar una visita (HU-05)
@@ -183,6 +273,7 @@ visitasRouter.post('/', autorizar('COORDINADOR'), auditar('VISITA_PROGRAMADA', '
     include: resumen,
   });
 
+  res.locals.entidadId = visita.id; // para la bitácora y las novedades del técnico
   res.status(201).json(visita);
 });
 

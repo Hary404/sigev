@@ -213,6 +213,7 @@ export const VERIFICACIONES = [
 export const IDENTIFICACIONES_ETNICAS = ['N/A', 'Indígena', 'Afrodescendiente', 'Raizal', 'Palenquero', 'Rrom', 'Campesina'];
 
 export interface VisitaDetalle extends Omit<VisitaResumen, 'proyecto' | 'tecnico'> {
+  antecedentes?: Antecedentes; // pendientes de visitas anteriores al mismo proyecto (solo en GET /visitas/:id)
   proyecto: VisitaResumen['proyecto'] & { latitud: number | null; longitud: number | null };
   tecnico: {
     id: string;
@@ -303,4 +304,32 @@ export interface LugarDivipola {
   tipo?: string | null;
   latitud?: number | null;
   longitud?: number | null;
+}
+
+// Lo que quedó pendiente en visitas anteriores al mismo proyecto.
+export interface RefVisita {
+  id: string;
+  codigo: string;
+  fechaProgramada: string;
+}
+export interface Antecedentes {
+  ultimaVisita:
+    | (RefVisita & {
+        tecnico: string;
+        estadoGeneral: EstadoGeneral | null;
+        conclusion: string | null;
+        recomendaciones: string | null;
+      })
+    | null;
+  observaciones: (Observacion & { visita: RefVisita })[];
+  compromisos: (Compromiso & { visita: RefVisita })[];
+}
+
+// Cambios que hizo el coordinador en las visitas del técnico (GET /visitas/novedades).
+export interface Novedad {
+  id: string;
+  tipo: 'ASIGNADA' | 'REPROGRAMADA' | 'REVISADA';
+  fecha: string;
+  quien: string | null;
+  visita: RefVisita & { municipio: string };
 }

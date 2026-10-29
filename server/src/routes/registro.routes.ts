@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import express, { Router } from 'express';
 import { z } from 'zod';
@@ -203,16 +202,14 @@ registroRouter.post(
       await observacionDeVisita(meta.observacionId, visitaId);
     }
 
-    // Nombre aleatorio: evita choques y que alguien adivine o manipule la ruta del archivo.
-    const nombre = `${randomUUID()}.${tipo.extension}`;
-    await mkdir(CARPETA_EVIDENCIAS, { recursive: true });
-    await writeFile(path.join(CARPETA_EVIDENCIAS, nombre), req.body);
-
+    // La imagen se guarda en la base de datos (no en el disco): así sobrevive a los reinicios
+    // del servidor en la nube, donde el disco se borra.
     const evidencia = await prisma.evidencia.create({
       data: {
         visitaId,
         observacionId: meta.observacionId ?? null,
-        rutaArchivo: nombre,
+        rutaArchivo: 'bd',
+        datos: new Uint8Array(req.body as Buffer),
         tipoMime: tipo.mime,
         tamanoBytes: req.body.length,
         descripcion: meta.descripcion || null,
@@ -232,6 +229,7 @@ registroRouter.get('/evidencias/:evId/archivo', async (req, res) => {
 
   const evidencia = await prisma.evidencia.findFirst({
     where: { id: evId, visitaId, ...(esTecnico ? { visita: { tecnicoId: req.usuario!.id } } : {}) },
+    omit: { datos: false }, // aquí sí se necesita la imagen
   });
   if (!evidencia) {
     throw new HttpError(404, 'Evidencia no encontrada');
@@ -239,7 +237,14 @@ registroRouter.get('/evidencias/:evId/archivo', async (req, res) => {
 
   res.set('Cache-Control', 'private, max-age=3600');
   res.type(evidencia.tipoMime);
-  res.sendFile(path.join(CARPETA_EVIDENCIAS, path.basename(evidencia.rutaArchivo)));
+  if (evidencia.datos) {
+    res.send(Buffer.from(evidencia.datos));
+  } else {
+    // Fotos subidas antes de este cambio: siguen en el disco.
+    res.sendFile(path.join(CARPETA_EVIDENCIAS, path.basename(evidencia.rutaArchivo)), (err) => {
+      if (err && !res.headersSent) res.status(404).json({ error: 'La imagen ya no está disponible en el servidor' });
+    });
+  }
 });
 
 // DELETE /api/visitas/:id/evidencias/:evId → quitar una foto mientras la visita está en curso
@@ -253,6 +258,8 @@ registroRouter.delete('/evidencias/:evId', autorizar('TECNICO'), async (req, res
     throw new HttpError(404, 'Evidencia no encontrada');
   }
   await prisma.evidencia.delete({ where: { id: evId } });
-  await rm(path.join(CARPETA_EVIDENCIAS, path.basename(evidencia.rutaArchivo)), { force: true });
+  if (evidencia.rutaArchivo !== 'bd') {
+    await rm(path.join(CARPETA_EVIDENCIAS, path.basename(evidencia.rutaArchivo)), { force: true });
+  }
   res.status(204).end();
 });

@@ -26,6 +26,7 @@ import { GaleriaEvidencias } from '@/components/GaleriaEvidencias';
 import { ObservacionesLista } from '@/components/ObservacionesLista';
 import { ObservacionesRegistro } from '@/components/ObservacionesRegistro';
 import { DetalleCargando } from '@/components/Cargando';
+import { AntecedentesProyecto } from '@/components/AntecedentesProyecto';
 import { RegistroVisitaForm } from '@/components/RegistroVisitaForm';
 import { useAuth } from '@/hooks/useAuth';
 import { useCola } from '@/hooks/useCola';
@@ -44,6 +45,7 @@ import {
   NOMBRE_ESTADO_GENERAL,
   NOMBRE_ESTADO_VISITA,
   NOMBRE_TIPO_VISITA,
+  type Antecedentes,
   type VisitaDetalle,
 } from '@/types';
 
@@ -74,6 +76,8 @@ export function VisitaDetallePage() {
   const rutaVolver = esTecnico ? '/tecnico' : '/visitas';
 
   const [visita, setVisita] = useState<VisitaDetalle | null>(null);
+  // Pendientes de visitas anteriores: se guardan aparte porque las respuestas al registrar no los traen.
+  const [antecedentes, setAntecedentes] = useState<Antecedentes | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [iniciando, setIniciando] = useState(false);
   const [errorInicio, setErrorInicio] = useState<string | null>(null);
@@ -89,6 +93,7 @@ export function VisitaDetallePage() {
     obtenerConRespaldo<VisitaDetalle>(`/visitas/${id}`, `visita:${id}`)
       .then((resultado) => {
         setVisita(resultado.datos);
+        setAntecedentes(resultado.datos.antecedentes ?? null);
         setGuardadoEn(resultado.guardadoEn);
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'No se pudo cargar la visita'));
@@ -237,6 +242,8 @@ export function VisitaDetallePage() {
               </div>
             </CardContent>
           </Card>
+
+          {antecedentes && <AntecedentesProyecto antecedentes={antecedentes} proyecto={visita.proyecto.codigo} />}
 
           {/* Registro en campo: formulario mientras está en curso; resumen cuando ya se registró (HU-08) */}
           {registrando ? (
