@@ -1,4 +1,4 @@
-# Despliegue de SIGEV (gratis)
+# Despliegue de SIGEV
 
 | Pieza | Servicio | Link |
 |---|---|---|
@@ -28,9 +28,3 @@ npx prisma db seed
 npm run divipola -- prisma/datos/divipola.csv
 Remove-Item Env:DATABASE_URL   # vuelve a usar la base local
 ```
-
-## Actualizar
-
-Cada `git push` a `main` actualiza solos Netlify y Render. Si hay migraciones nuevas, Render las aplica al construir.
-
-`client/vercel.json` queda como alternativa por si se usa Vercel en vez de Netlify.
