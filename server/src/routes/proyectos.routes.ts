@@ -141,3 +141,24 @@ proyectosRouter.patch('/:id', autorizar('COORDINADOR'), auditar('PROYECTO_EDITAD
   const proyecto = await prisma.proyecto.update({ where: { id }, data: datos });
   res.json(proyecto);
 });
+
+// DELETE /api/proyectos/:id → eliminar un proyecto.
+// Solo se permite si no tiene visitas: así nunca se pierde el historial de campo.
+// Un proyecto con visitas se cierra cambiando su estado a "Finalizado" o "Suspendido".
+proyectosRouter.delete('/:id', autorizar('COORDINADOR'), auditar('PROYECTO_ELIMINADO', 'Proyecto'), async (req, res) => {
+  const id = validar(z.uuid(), req.params.id);
+
+  const proyecto = await prisma.proyecto.findUnique({ where: { id }, include: { _count: { select: { visitas: true } } } });
+  if (!proyecto) {
+    throw new HttpError(404, 'Proyecto no encontrado');
+  }
+  if (proyecto._count.visitas > 0) {
+    throw new HttpError(
+      409,
+      `${proyecto.codigo} tiene ${proyecto._count.visitas} visita(s) registrada(s) y no se puede eliminar sin perder su historial. Cambie su estado a "Finalizado" o "Suspendido".`,
+    );
+  }
+
+  await prisma.proyecto.delete({ where: { id } });
+  res.status(204).end();
+});

@@ -61,6 +61,7 @@ const ACCIONES: Record<string, { texto: string; tono: Tono }> = {
   PASSWORD_RESTABLECIDA: { texto: 'Contraseña restablecida', tono: 'violeta' },
   PROYECTO_CREADO: { texto: 'Proyecto creado', tono: 'teal' },
   PROYECTO_EDITADO: { texto: 'Proyecto editado', tono: 'teal' },
+  PROYECTO_ELIMINADO: { texto: 'Proyecto eliminado', tono: 'rojo' },
   VISITA_PROGRAMADA: { texto: 'Visita programada', tono: 'azul' },
   VISITA_REPROGRAMADA: { texto: 'Visita reprogramada', tono: 'azul' },
   VISITA_FINALIZADA: { texto: 'Visita finalizada', tono: 'teal' },

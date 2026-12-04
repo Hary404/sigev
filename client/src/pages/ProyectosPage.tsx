@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { FileSpreadsheet, FilterX, Pencil, Plus, Search } from 'lucide-react';
+import { FileSpreadsheet, FilterX, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -16,6 +16,7 @@ import { VentanaFormulario } from '@/components/VentanaFormulario';
 import { useAuth } from '@/hooks/useAuth';
 import { avisar } from '@/lib/avisos';
 import { api } from '@/lib/api';
+import { confirmar } from '@/lib/confirmar';
 import { descargarExcel, marcaGenerado } from '@/lib/excel';
 import { formatoFecha } from '@/lib/fechas';
 import { cn } from '@/lib/utils';
@@ -99,6 +100,33 @@ export function ProyectosPage() {
       return nueva.sort((a, b) => a.codigo.localeCompare(b.codigo));
     });
     setFormulario(null);
+  }
+
+  // Solo se eliminan proyectos sin visitas; el servidor lo vuelve a comprobar.
+  async function eliminar(p: Proyecto) {
+    const visitas = p._count?.visitas ?? 0;
+    if (visitas > 0) {
+      avisar.error(
+        'No se puede eliminar',
+        `${p.codigo} tiene ${visitas} visita(s). Para conservar su historial, cámbiale el estado a «Finalizado» o «Suspendido».`,
+      );
+      return;
+    }
+    const ok = await confirmar({
+      titulo: `¿Eliminar ${p.codigo}?`,
+      descripcion: `Se borrará «${p.nombre}». Esta acción no se puede deshacer.`,
+      textoConfirmar: 'Eliminar proyecto',
+      peligro: true,
+    });
+    if (!ok) return;
+    try {
+      await api(`/proyectos/${p.id}`, { method: 'DELETE' });
+      setProyectos((lista) => lista.filter((x) => x.id !== p.id));
+      if (seleccionado === p.id) setSeleccionado(null);
+      avisar.exito('Proyecto eliminado', `${p.codigo} · ${p.nombre}`);
+    } catch (err) {
+      avisar.error('No se pudo eliminar', err instanceof Error ? err.message : undefined);
+    }
   }
 
   const columnas = puedeEditar ? 5 : 4;
@@ -365,7 +393,7 @@ export function ProyectosPage() {
                     </TableCell>
                     <TableCell className="text-right font-heading text-base font-bold tabular-nums">{p._count?.visitas ?? 0}</TableCell>
                     {puedeEditar && (
-                      <TableCell className="pr-0 text-right">
+                      <TableCell className="pr-0 text-right whitespace-nowrap">
                         <button
                           type="button"
                           aria-label={`Editar ${p.codigo}`}
@@ -376,6 +404,18 @@ export function ProyectosPage() {
                           className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 opacity-60 transition group-hover:opacity-100 hover:underline"
                         >
                           <Pencil className="size-3.5" /> Editar
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Eliminar ${p.codigo}`}
+                          title={(p._count?.visitas ?? 0) > 0 ? 'Tiene visitas: cambia su estado en lugar de eliminarlo' : 'Eliminar proyecto'}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void eliminar(p);
+                          }}
+                          className="ml-3 inline-flex items-center gap-1 text-sm font-medium text-destructive underline-offset-4 opacity-60 transition group-hover:opacity-100 hover:underline"
+                        >
+                          <Trash2 className="size-3.5" /> Eliminar
                         </button>
                       </TableCell>
                     )}
