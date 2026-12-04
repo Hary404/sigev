@@ -1,5 +1,5 @@
-// Datos masivos de prueba: más técnicos, ~27 proyectos en Zonas No Interconectadas y ~150 visitas
-// repartidas desde hace 3 meses hasta dentro de un mes, con observaciones, compromisos, seguimientos
+// Datos masivos de prueba: más técnicos, ~27 proyectos en Zonas No Interconectadas y ~300 visitas
+// repartidas desde hace 3 meses hasta dentro de 4 meses (más densas desde la semana pasada hasta 6 semanas adelante), con observaciones, compromisos, seguimientos
 // y bitácora de auditoría. Todo es simulado.
 //
 // Usa un generador "aleatorio" con semilla fija: cada vez que se corre el seed salen los mismos datos,
@@ -40,6 +40,8 @@ function dia(dias: number): Date {
 const hora = (dias: number, h: number, m = 0) => new Date(dia(dias).getTime() + ((h + 5) * 60 + m) * 60_000);
 const esFinDeSemana = (dias: number) => [0, 6].includes(dia(dias).getUTCDay());
 const iso = (dias: number) => dia(dias).toISOString().slice(0, 10);
+// Días sin visitas: Nochebuena, Navidad, fin de año y año nuevo.
+const esFestivoFijo = (dias: number) => ['12-24', '12-25', '12-31', '01-01'].includes(iso(dias).slice(5));
 
 // ---------- Catálogos ----------
 const TECNICOS = [
@@ -238,10 +240,10 @@ export async function datosMasivos(
   const auditoria: { creadoEn: Date; [k: string]: unknown }[] = [];
   let consecutivo = 101;
 
-  for (let d = -90; d <= 30; d++) {
-    if (esFinDeSemana(d)) continue;
-    // Entre 1 y 2 visitas por día hábil (hasta 3 en los días cercanos a hoy).
-    const cuantas = Math.abs(d) <= 7 ? entero(1, 3) : entero(1, 2);
+  for (let d = -90; d <= 120; d++) {
+    if (esFinDeSemana(d) || esFestivoFijo(d)) continue;
+    // Entre 1 y 2 visitas por día hábil; de 2 a 4 desde la semana pasada hasta dentro de 6 semanas.
+    const cuantas = d >= -7 && d <= 42 ? entero(2, 4) : entero(1, 2);
     for (let k = 0; k < cuantas; k++) {
       const proyecto = uno(activos);
       const tecnico = uno(tecnicos);
@@ -257,7 +259,8 @@ export async function datosMasivos(
       else estado = probable(0.05) ? 'REGISTRADA' : 'REVISADA';
 
       const id = randomUUID();
-      const creadoEn = hora(d - entero(4, 15), entero(8, 17), entero(0, 59));
+      // Las visitas futuras se programaron en los últimos días (nunca con fecha de creación futura).
+      const creadoEn = d > 0 ? hora(-entero(1, 20), entero(8, 17), entero(0, 59)) : hora(d - entero(4, 15), entero(8, 17), entero(0, 59));
       const visita: Record<string, unknown> = {
         id,
         codigo: `VIS-2026-${String(consecutivo++).padStart(3, '0')}`,
