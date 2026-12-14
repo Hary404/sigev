@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AuthContext } from './auth-context';
-import { api, esErrorDeConexion, tokenStore } from '../lib/api';
+import { CLAVE_TOKEN, api, esErrorDeConexion, tokenStore } from '../lib/api';
 import { vaciarCache } from '../lib/almacen';
 import { tokenVigente, usuarioGuardado } from '../lib/sesion';
 import type { Usuario } from '../types';
@@ -39,11 +39,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setCargando(false));
   }, []);
 
+  // Todas las pestañas del navegador comparten la sesión guardada. Si en otra pestaña se inicia
+  // sesión con otra cuenta (o se cierra la sesión), esta pestaña se recarga para no mostrar la
+  // interfaz de un usuario mientras las peticiones salen con el token de otro.
+  useEffect(() => {
+    function alCambiarSesion(e: StorageEvent) {
+      if (e.key === CLAVE_TOKEN || e.key === null) window.location.reload();
+    }
+    window.addEventListener('storage', alCambiarSesion);
+    return () => window.removeEventListener('storage', alCambiarSesion);
+  }, []);
+
   async function iniciarSesion(correo: string, password: string) {
     const respuesta = await api<{ token: string; usuario: Usuario }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ correo, password }),
     });
+    // Si entra una cuenta distinta a la anterior, se borran las copias descargadas por esa otra
+    // cuenta (la cola de registros pendientes no se toca).
+    const anterior = usuarioGuardado.obtener();
+    if (anterior && anterior.id !== respuesta.usuario.id) await vaciarCache().catch(() => undefined);
     tokenStore.guardar(respuesta.token);
     usuarioGuardado.guardar(respuesta.usuario);
     setUsuario(respuesta.usuario);

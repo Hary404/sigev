@@ -1,4 +1,4 @@
-const CLAVE_TOKEN = 'sigev.token';
+export const CLAVE_TOKEN = 'sigev.token';
 
 // Guarda el token en el navegador para mantener la sesión al recargar la página.
 export const tokenStore = {
